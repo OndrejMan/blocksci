@@ -493,3 +493,45 @@ def test_coinjoin_clustering_rejects_negative_max_distance(
             max_distance=-1,
         )
     assert list(output.listdir()) == []
+
+
+@pytest.mark.btc
+def test_two_equal_output_consolidation_skips_candidates_without_two_collected_outputs(
+    two_equal_outputs_chain, two_equal_outputs_data, tmpdir_factory
+):
+    """A spender of a CoinJoin output whose outputs are not collected links nothing.
+
+    With max_distance=1 only the CoinJoin's own addresses are collected. The paired spender pays two
+    equal outputs back to CoinJoin input addresses; the unpaired spender pays only to fresh addresses.
+    Reading the two largest collected outputs of the unpaired spender used to index past the end of an
+    empty vector and fail with IndexError: _Map_base::at, as mainnet clustering did.
+    """
+    chain = two_equal_outputs_chain
+    coinjoin = chain.tx_with_hash(two_equal_outputs_data["two-equal-outputs-coinjoin-tx"])
+    paired = chain.tx_with_hash(two_equal_outputs_data["two-equal-outputs-paired-tx"])
+    unpaired = chain.tx_with_hash(two_equal_outputs_data["two-equal-outputs-unpaired-tx"])
+
+    clustering = blocksci.cluster.CoinjoinClusterManager.create_clustering_from_txes(
+        chain,
+        0,
+        len(chain),
+        [coinjoin],
+        blocksci.heuristics.coinjoin.two_equal_output_consolidation,
+        str(tmpdir_factory.mktemp("two-equal-outputs")),
+        max_distance=1,
+    )
+
+    def cluster_index(address):
+        cluster = clustering.cluster_with_address(address)
+        assert cluster.address_count() > 0
+        return cluster.index
+
+    paired_spent = paired.inputs.to_list()[0].address
+    unpaired_spent = unpaired.inputs.to_list()[0].address
+    paired_outputs = [output.address for output in paired.outputs.to_list()]
+    assert [output.address for output in coinjoin.outputs.to_list()[:2]] == [paired_spent, unpaired_spent]
+
+    # The paired spender is a real candidate: both equal outputs join the CoinJoin output it spends.
+    assert cluster_index(paired_outputs[0]) == cluster_index(paired_outputs[1]) == cluster_index(paired_spent)
+    # The unpaired spender has no collected output, so its CoinJoin output stays alone.
+    assert cluster_index(unpaired_spent) != cluster_index(paired_spent)
