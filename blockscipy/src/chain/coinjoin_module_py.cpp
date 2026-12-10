@@ -8,6 +8,7 @@
 #include <blocksci/cluster/cluster.hpp>
 #include <blocksci/heuristics/tx_identification.hpp>
 #include <blocksci/scripts/script_range.hpp>
+#include <algorithm>
 #include <cmath>
 #include <optional>
 #include <queue>
@@ -850,7 +851,7 @@ void init_coinjoin_module(py::class_<Blockchain> &cl) {
                     }
                 }
 
-                std::unordered_map<Transaction, std::unordered_map<std::string, int64_t>> result;
+                std::unordered_map<Transaction, std::unordered_map<std::string, double>> result;
                 for (const auto &[tx, anonymitySets] : initialAnonymitySets) {
                     int64_t notIgnoredOutputs = 0;
                     int64_t totalCount = 0;
@@ -877,23 +878,33 @@ void init_coinjoin_module(py::class_<Blockchain> &cl) {
                         }
                     }
 
+                    // log2 of the product of the factorials of the anonymity set sizes: the numerator of
+                    // the metric A defined in section 4.2.2 of Bobon's thesis. Its denominator is log2(o!)
+                    // over the outputs the sets are built from, which differs per variant, so the caller
+                    // divides by it with the output count it asked for. The counts above share this map, so
+                    // they reach Python as whole-valued floats.
+                    double anonymitySetsLog2 = 0;
                     for (const auto &[key, value] : anonymitySets) {
-                        // resultValue += lgamma(value + 1) / log(2);
                         totalCount += value;
+                        auto setSize = static_cast<double>(std::max<int64_t>(value, 0));
+                        anonymitySetsLog2 += std::lgamma(setSize + 1) / std::log(2.0);
                     }
-                    // result[tx] = std::make_pair(resultValue, totalCount);
                     result[tx] = {
                         {"total_count", totalCount},
                         {"all_outputs", tx.outputCount()},
                         {"not_remixed_outputs", notRemixedOutputs},
                         {"not_ignored_outputs", notIgnoredOutputs},
                         {"not_remixed_not_ignored_outputs", notRemixedNotIgnoredOutputs},
+                        {"anonymity_sets_log2", anonymitySetsLog2},
                     };
                 }
 
                 return result;
             },
-            "Compute anonymity degradation in coinjoins. Ignore remixes by default. JoinMarket is not supported.",
+            "Compute anonymity degradation in coinjoins. Ignore remixes by default. JoinMarket is not supported. "
+            "Each transaction maps to the output counts and to anonymity_sets_log2, the log2 of the product "
+            "of the factorials of the anonymity set sizes; divide it by log2(o!) of the output count the "
+            "variant counts to get the metric A. Every value is a float, the counts included.",
             pybind11::arg("start"),
             pybind11::arg("stop"), pybind11::arg("daysToConsider"), pybind11::arg("coinjoinType"),
             pybind11::arg("coinjoinSubType") = py::none(), pybind11::arg("ignoreNonStandardDenominations") = false,
