@@ -780,7 +780,7 @@ void init_coinjoin_module(py::class_<Blockchain> &cl) {
                 auto decreaseAnonymityIfConsolidated = [&](const Transaction &tx) -> PointingToTransactionsType {
                     PointingToTransactionsType result;
                     // if it _is_ coinjoin and we ignore remixes
-                    if (ignoreRemixes && isCollectedCoinjoin(tx)) {
+                    if (isCollectedCoinjoin(tx)) {
                         return {};
                     }
 
