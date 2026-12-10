@@ -241,6 +241,12 @@ namespace blocksci {
                     }
                 }
 
+                // Two equal outputs can only be judged among collected outputs; with fewer than two,
+                // indexing below would read past the end and link an address outside the disjoint sets.
+                if (outputValues.size() < 2) {
+                    continue;
+                }
+
                 std::sort(outputValues.begin(), outputValues.end(), [](const auto& a, const auto& b) {
                     return a.second > b.second;
                 });
