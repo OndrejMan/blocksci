@@ -779,8 +779,10 @@ void init_coinjoin_module(py::class_<Blockchain> &cl) {
 
                 auto decreaseAnonymityIfConsolidated = [&](const Transaction &tx) -> PointingToTransactionsType {
                     PointingToTransactionsType result;
-                    // if it _is_ coinjoin and we ignore remixes
-                    if (ignoreRemixes && isCollectedCoinjoin(tx)) {
+                    // A CoinJoin is never a consolidation, with or without ignoreRemixes: its inputs belong to
+                    // many owners, so spending two mixed outputs in it links nothing. ignoreRemixes only decides
+                    // whether remixed outputs are counted in the initial sets above.
+                    if (isCollectedCoinjoin(tx)) {
                         return {};
                     }
 
@@ -901,7 +903,9 @@ void init_coinjoin_module(py::class_<Blockchain> &cl) {
 
                 return result;
             },
-            "Compute anonymity degradation in coinjoins. Ignore remixes by default. JoinMarket is not supported. "
+            "Compute anonymity degradation in coinjoins. JoinMarket is not supported. ignoreRemixes (the default) "
+            "leaves outputs spent by another CoinJoin out of the anonymity sets; a CoinJoin is never counted as a "
+            "consolidation, with or without it. "
             "Each transaction maps to the output counts and to anonymity_sets_log2, the log2 of the product "
             "of the factorials of the anonymity set sizes; divide it by log2(o!) of the output count the "
             "variant counts to get the metric A. Every value is a float, the counts included.",
