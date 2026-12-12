@@ -1146,12 +1146,7 @@ namespace blocksci {
             for (const auto &o : outputs) {
                 maxReuse = std::max(maxReuse, ++scriptCounts[o.getAddress()]);
             }
-            if (maxReuse > 1) {
-                return false;
-            }
-
-            // Mix value should be above dust threshold (10,000 satoshis minimum)
-            if (!atLeast("mix_value", mixValue, 10000)) {
+            if (!atMost("no_address_reuse", maxReuse, 1) || !atLeast("mix_value", mixValue, 10000)) {
                 return false;
             }
 
@@ -1176,7 +1171,7 @@ namespace blocksci {
                     ++segwitInputCount;
                 }
             }
-            return static_cast<double>(segwitInputCount) / numIns >= 0.3;
+            return atLeast("segwit_inputs", static_cast<double>(segwitInputCount) / numIns, 0.3);
         }
 
         bool isJoinMarketCoinJoin(const Transaction &tx) {
