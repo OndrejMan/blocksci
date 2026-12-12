@@ -1079,7 +1079,10 @@ namespace blocksci {
                 return check(name, observed >= limit, observed, ">=", limit);
             };
 
-            if (isWasabi1CoinJoin(tx) || isWasabi2CoinJoin(tx) || isWhirlpoolCoinJoin(tx) || isAshigaruCoinJoin(tx)) {
+            if (rejectIf("wasabi1_overlap", isWasabi1CoinJoin(tx)) ||
+                rejectIf("wasabi2_overlap", isWasabi2CoinJoin(tx)) ||
+                rejectIf("whirlpool_overlap", isWhirlpoolCoinJoin(tx)) ||
+                rejectIf("ashigaru_overlap", isAshigaruCoinJoin(tx))) {
                 return false;
             }
 
