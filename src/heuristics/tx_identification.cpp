@@ -1125,7 +1125,8 @@ namespace blocksci {
                     maxChangeCount = std::max(maxChangeCount, p.second);
                 }
             }
-            if (maxCountValues > 1 || maxChangeCount > 1) {
+            if (!atMost("unique_mix_value", maxCountValues, 1) ||
+                !atMost("repeated_change", maxChangeCount, 1)) {
                 return false;
             }
 
@@ -1150,7 +1151,7 @@ namespace blocksci {
             }
 
             // Mix value should be above dust threshold (10,000 satoshis minimum)
-            if (mixValue < 10000) {
+            if (!atLeast("mix_value", mixValue, 10000)) {
                 return false;
             }
 
@@ -1164,7 +1165,8 @@ namespace blocksci {
                     ++changeOutputCount;
                 }
             }
-            if ((changeOutputCount && minChange < 5000) || changeOutputCount > maxCount) {
+            if ((changeOutputCount && !atLeast("change_values", minChange, 5000)) ||
+                !atMost("change_output_count", changeOutputCount, maxCount)) {
                 return false;
             }
 
