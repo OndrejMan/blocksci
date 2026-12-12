@@ -1076,18 +1076,18 @@ namespace blocksci {
                 return false;
             }
 
-            // ---------------------------------------------------------
-            // 1. Reject OP_RETURN outputs
-            // ---------------------------------------------------------
             std::unordered_map<int64_t, int> valueCounts;
+            bool unsupported = false;
             for (const auto &o : outputs) {
-                if (o.getAddress().getType() == AddressType::Enum::NULL_DATA) {
-                    return false;
-                }
-                if (o.getType() == AddressType::Enum::NONSTANDARD) {
-                    return false;
+                if (o.getAddress().getType() == AddressType::Enum::NULL_DATA ||
+                    o.getType() == AddressType::Enum::NONSTANDARD) {
+                    unsupported = true;
+                    break;
                 }
                 valueCounts[o.getValue()]++;
+            }
+            if (unsupported) {
+                return false;
             }
 
             // ---------------------------------------------------------
