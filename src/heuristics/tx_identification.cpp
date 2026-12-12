@@ -1115,20 +1115,13 @@ namespace blocksci {
 
             // This covers duplicate outputs as well as input and cross-side reuse.
             std::unordered_map<Address, int> scriptCounts;
+            int maxReuse = 0;
             for (const auto &i : inputs) {
-                scriptCounts[i.getAddress()]++;
+                maxReuse = std::max(maxReuse, ++scriptCounts[i.getAddress()]);
             }
             for (const auto &o : outputs) {
-                scriptCounts[o.getAddress()]++;
+                maxReuse = std::max(maxReuse, ++scriptCounts[o.getAddress()]);
             }
-
-            int maxReuse = 0;
-            for (const auto &p : scriptCounts) {
-                if (p.second > maxReuse) {
-                    maxReuse = p.second;
-                }
-            }
-
             if (maxReuse > 1) {
                 return false;
             }
