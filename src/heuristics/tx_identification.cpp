@@ -1063,7 +1063,22 @@ namespace blocksci {
                    type == AddressType::Enum::MULTISIG;
         }
 
-        static bool evaluateJoinMarket(const Transaction &tx) {
+        template <bool Explain>
+        static bool evaluateJoinMarket(const Transaction &tx, JoinMarketExplanation *trace) {
+            auto check = [trace](const char *name, bool passed, double observed, const char *comparison, double limit) {
+                if (Explain) {
+                    trace->rules.push_back({name, passed, observed, comparison, limit});
+                }
+                return passed;
+            };
+            auto rejectIf = [&](const char *name, bool condition) {
+                check(name, !condition, condition, "<=", 0);
+                return condition;
+            };
+            auto atLeast = [&](const char *name, double observed, double limit) {
+                return check(name, observed >= limit, observed, ">=", limit);
+            };
+
             if (isWasabi1CoinJoin(tx) || isWasabi2CoinJoin(tx) || isWhirlpoolCoinJoin(tx) || isAshigaruCoinJoin(tx)) {
                 return false;
             }
@@ -1087,7 +1102,8 @@ namespace blocksci {
                 }
                 maxCount = std::max(maxCount, ++valueCounts[o.getValue()]);
             }
-            if (unsupported || maxCount < 5) {
+            if (rejectIf("unsupported_output_script", unsupported) ||
+                !atLeast("mix_output_count", maxCount, 5)) {
                 return false;
             }
 
@@ -1155,7 +1171,7 @@ namespace blocksci {
         }
 
         bool isJoinMarketCoinJoin(const Transaction &tx) {
-            return evaluateJoinMarket(tx);
+            return evaluateJoinMarket<false>(tx, nullptr);
         }
 
         ConsolidationType getConsolidationType(const Transaction &tx, double inputOutputRatio) {

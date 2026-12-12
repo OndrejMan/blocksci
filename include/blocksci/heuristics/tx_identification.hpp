@@ -15,6 +15,7 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <vector>
 
 namespace blocksci {
     class DataAccess;
@@ -32,6 +33,19 @@ namespace blocksci {
         bool BLOCKSCI_EXPORT isDeanonTx(const Transaction &tx);
 
         bool BLOCKSCI_EXPORT isJoinMarketCoinJoin(const Transaction &tx);
+
+        struct JoinMarketRule {
+            const char *name;
+            bool passed;
+            double observed;
+            const char *comparison;
+            double threshold;
+        };
+
+        struct JoinMarketExplanation {
+            bool isCoinjoin;
+            std::vector<JoinMarketRule> rules;
+        };
 
         /* Heuristic to find change addresses based on a change in address type.
          @return True if the transaction has one input type and only one output of that same type
