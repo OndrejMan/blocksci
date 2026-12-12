@@ -47,6 +47,9 @@ namespace blocksci {
             std::vector<JoinMarketRule> rules;
         };
 
+        // The checks actually executed, in order, through the first rejection.
+        JoinMarketExplanation BLOCKSCI_EXPORT explainJoinMarket(const Transaction &tx);
+
         /* Heuristic to find change addresses based on a change in address type.
          @return True if the transaction has one input type and only one output of that same type
          */

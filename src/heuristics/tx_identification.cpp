@@ -1063,6 +1063,8 @@ namespace blocksci {
                    type == AddressType::Enum::MULTISIG;
         }
 
+        // Both entry points short-circuit at the same check. The bulk scan compiles
+        // out all rule recording, including construction of the diagnostics vector.
         template <bool Explain>
         static bool evaluateJoinMarket(const Transaction &tx, JoinMarketExplanation *trace) {
             auto check = [trace](const char *name, bool passed, double observed, const char *comparison, double limit) {
@@ -1176,6 +1178,12 @@ namespace blocksci {
 
         bool isJoinMarketCoinJoin(const Transaction &tx) {
             return evaluateJoinMarket<false>(tx, nullptr);
+        }
+
+        JoinMarketExplanation explainJoinMarket(const Transaction &tx) {
+            JoinMarketExplanation trace{};
+            trace.isCoinjoin = evaluateJoinMarket<true>(tx, &trace);
+            return trace;
         }
 
         ConsolidationType getConsolidationType(const Transaction &tx, double inputOutputRatio) {
