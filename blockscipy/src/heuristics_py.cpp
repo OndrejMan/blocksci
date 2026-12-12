@@ -48,6 +48,31 @@ void init_heuristics(py::module &m) {
 
     py::class_<Heuristics> cl(m, "heuristics");
 
+    cl.def_static(
+        "explain_joinmarket",
+        [](const Transaction &tx) {
+            const auto trace = heuristics::explainJoinMarket(tx);
+            py::list rules, failed;
+            for (const auto &rule : trace.rules) {
+                py::dict row;
+                row["name"] = rule.name;
+                row["passed"] = rule.passed;
+                row["observed"] = rule.observed;
+                row["expected"] = py::str("{} {:g}").format(rule.comparison, rule.threshold);
+                rules.append(row);
+                if (!rule.passed) {
+                    failed.append(rule.name);
+                }
+            }
+            py::dict result;
+            result["heuristic"] = "joinmarket";
+            result["is_coinjoin"] = trace.isCoinjoin;
+            result["rules"] = rules;
+            result["failed_rules"] = failed;
+            return result;
+        },
+        py::arg("tx"), "Return the JoinMarket detector decision and the checks run through the first failure.");
+
     cl.def_property_readonly_static(
           "is_peeling_chain",
           [](pybind11::object &) -> Proxy<bool> {

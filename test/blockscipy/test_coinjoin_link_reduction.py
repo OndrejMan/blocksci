@@ -2,6 +2,8 @@ import json
 
 import pytest
 
+import blocksci
+
 
 def txids(transactions):
     return {str(tx.hash) for tx in transactions}
@@ -27,6 +29,38 @@ def test_regtest_config_disables_coinjoin_height_thresholds(linked_coinjoin_chai
 
     for threshold in COINJOIN_THRESHOLDS:
         assert coinjoin_config[threshold] == 0, threshold
+
+
+@pytest.mark.btc
+def test_joinmarket_explanation_agrees_with_bulk_filter(linked_coinjoin_chain):
+    chain = linked_coinjoin_chain
+    detected = txids(chain.filter_coinjoin_txes_raw(0, len(chain), "joinmarket"))
+    decisions = set()
+    for block in chain:
+        for tx in block:
+            result = blocksci.heuristics.explain_joinmarket(tx)
+            assert result["heuristic"] == "joinmarket"
+            assert result["is_coinjoin"] == (str(tx.hash) in detected)
+            assert result["rules"]
+            failures = [rule["name"] for rule in result["rules"] if not rule["passed"]]
+            assert result["failed_rules"] == failures
+            assert len(failures) == (0 if result["is_coinjoin"] else 1)
+            decisions.add(result["is_coinjoin"])
+            json.dumps(result)
+    assert decisions == {False, True}
+
+
+@pytest.mark.btc
+def test_joinmarket_repeated_change_reason(repeated_change_chain, repeated_change_data):
+    for txid in repeated_change_data.values():
+        tx = repeated_change_chain.tx_with_hash(txid)
+        result = blocksci.heuristics.explain_joinmarket(tx)
+        assert not result["is_coinjoin"]
+        assert result["failed_rules"] == ["repeated_change"]
+        last = result["rules"][-1]
+        assert last["name"] == "repeated_change"
+        assert last["observed"] > 1
+        assert last["expected"] == "<= 1"
 
 
 @pytest.mark.btc
