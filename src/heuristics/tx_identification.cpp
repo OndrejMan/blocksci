@@ -1132,20 +1132,16 @@ namespace blocksci {
             }
 
             int changeOutputCount = 0;
+            int64_t minChange = 0;
             for (const auto &o : outputs) {
                 if (o.getValue() != mixValue) {
-                    changeOutputCount++;
-                    // Count suspiciously small change outputs (< 5000 sats)
-                    if (o.getValue() < 5000) {
-                        return false;
+                    if (changeOutputCount == 0 || o.getValue() < minChange) {
+                        minChange = o.getValue();
                     }
+                    ++changeOutputCount;
                 }
             }
-
-            // For N participants, allow 0 to N change outputs
-            // 0 = no participant has change (all inputs exactly equal mix amount)
-            // N = every participant has change
-            if (changeOutputCount > maxCount) {
+            if ((changeOutputCount && minChange < 5000) || changeOutputCount > maxCount) {
                 return false;
             }
 
