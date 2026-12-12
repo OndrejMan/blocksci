@@ -1107,16 +1107,9 @@ namespace blocksci {
                 return false;
             }
 
+            // Each participant contributes one to five inputs on average.
             const size_t participantCount = static_cast<size_t>(maxCount);
-
-            // Each mix output belongs to one participant, who must contribute
-            // at least one input. Allow at most five inputs per mix output on average.
-            if (numIns < participantCount || numIns > 5 * participantCount) {
-                return false;
-            }
-
-            // Outputs should not exceed twice the number of equal mix outputs
-            if (numOuts > (2 * maxCount + 1)) {
+            if (numIns < participantCount || numIns > 5 * participantCount || numOuts > 2 * participantCount + 1) {
                 return false;
             }
 
