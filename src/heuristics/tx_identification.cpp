@@ -1091,14 +1091,15 @@ namespace blocksci {
                 return false;
             }
 
-            // Only one denomination is allowed to repeat (and only one value should have maxCount)
-            int maxCountValues = 0;  // Count how many different values have maxCount
+            int64_t mixValue = 0;
+            int maxCountValues = 0;
             for (const auto &p : valueCounts) {
                 if (p.second > 1 && p.second != maxCount) {
                     return false;
                 }
                 if (p.second == maxCount) {
-                    maxCountValues++;
+                    ++maxCountValues;
+                    mixValue = p.first;
                 }
             }
 
@@ -1151,17 +1152,6 @@ namespace blocksci {
             }
             if (uniqueOutputs.size() != numOuts) {
                 return false;
-            }
-
-            // ---------------------------------------------------------
-            // 6. Change output count validation
-            // ---------------------------------------------------------
-            int64_t mixValue = 0;
-            for (const auto &p : valueCounts) {
-                if (p.second == maxCount) {
-                    mixValue = p.first;
-                    break;
-                }
             }
 
             // Mix value should be above dust threshold (10,000 satoshis minimum)
