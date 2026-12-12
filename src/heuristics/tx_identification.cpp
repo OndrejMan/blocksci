@@ -1145,25 +1145,13 @@ namespace blocksci {
                 return false;
             }
 
-            // ---------------------------------------------------------
-            // 7. Script-type cohesion
-            // ---------------------------------------------------------
             int segwitInputCount = 0;
             for (const auto &i : inputs) {
                 if (isSegwitType(i.getType())) {
-                    segwitInputCount++;
+                    ++segwitInputCount;
                 }
             }
-
-            double segwitFraction = static_cast<double>(segwitInputCount) / numIns;
-            if (segwitFraction < 0.3) {
-                return false;
-            }
-
-            // ---------------------------------------------------------
-            // If we got this far, it's a valid JoinMarket CoinJoin
-            // ---------------------------------------------------------
-            return true;
+            return static_cast<double>(segwitInputCount) / numIns >= 0.3;
         }
 
         ConsolidationType getConsolidationType(const Transaction &tx, double inputOutputRatio) {
