@@ -1075,6 +1075,9 @@ namespace blocksci {
                 check(name, !condition, condition, "<=", 0);
                 return condition;
             };
+            auto atMost = [&](const char *name, double observed, double limit) {
+                return check(name, observed <= limit, observed, "<=", limit);
+            };
             auto atLeast = [&](const char *name, double observed, double limit) {
                 return check(name, observed >= limit, observed, ">=", limit);
             };
@@ -1090,7 +1093,7 @@ namespace blocksci {
             const auto &outputs = tx.outputs();
             const size_t numIns = inputs.size();
             const size_t numOuts = outputs.size();
-            if (numIns < 2 || numOuts < 3) {
+            if (!atLeast("input_count", numIns, 2) || !atLeast("output_count", numOuts, 3)) {
                 return false;
             }
 
@@ -1127,8 +1130,9 @@ namespace blocksci {
             }
 
             // Each participant contributes one to five inputs on average.
-            const size_t participantCount = static_cast<size_t>(maxCount);
-            if (numIns < participantCount || numIns > 5 * participantCount || numOuts > 2 * participantCount + 1) {
+            if (!atLeast("inputs_per_mix_output_min", numIns, maxCount) ||
+                !atMost("inputs_per_mix_output_max", numIns, 5 * maxCount) ||
+                !atMost("output_count_max", numOuts, 2 * maxCount + 1)) {
                 return false;
             }
 
