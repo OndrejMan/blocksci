@@ -1091,20 +1091,19 @@ namespace blocksci {
                 return false;
             }
 
+            // Report the largest secondary frequency regardless of hash iteration order.
             int64_t mixValue = 0;
             int maxCountValues = 0;
+            int maxChangeCount = 0;
             for (const auto &p : valueCounts) {
-                if (p.second > 1 && p.second != maxCount) {
-                    return false;
-                }
                 if (p.second == maxCount) {
                     ++maxCountValues;
                     mixValue = p.first;
+                } else {
+                    maxChangeCount = std::max(maxChangeCount, p.second);
                 }
             }
-
-            // Ensure only one value has the maximum count
-            if (maxCountValues != 1) {
+            if (maxCountValues > 1 || maxChangeCount > 1) {
                 return false;
             }
 
