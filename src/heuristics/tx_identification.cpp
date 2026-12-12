@@ -1063,7 +1063,7 @@ namespace blocksci {
                    type == AddressType::Enum::MULTISIG;
         }
 
-        bool isJoinMarketCoinJoin(const Transaction &tx) {
+        static bool evaluateJoinMarket(const Transaction &tx) {
             if (isWasabi1CoinJoin(tx) || isWasabi2CoinJoin(tx) || isWhirlpoolCoinJoin(tx) || isAshigaruCoinJoin(tx)) {
                 return false;
             }
@@ -1152,6 +1152,10 @@ namespace blocksci {
                 }
             }
             return static_cast<double>(segwitInputCount) / numIns >= 0.3;
+        }
+
+        bool isJoinMarketCoinJoin(const Transaction &tx) {
+            return evaluateJoinMarket(tx);
         }
 
         ConsolidationType getConsolidationType(const Transaction &tx, double inputOutputRatio) {
