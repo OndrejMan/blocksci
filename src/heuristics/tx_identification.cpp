@@ -1077,6 +1077,7 @@ namespace blocksci {
             }
 
             std::unordered_map<int64_t, int> valueCounts;
+            int maxCount = 0;
             bool unsupported = false;
             for (const auto &o : outputs) {
                 if (o.getAddress().getType() == AddressType::Enum::NULL_DATA ||
@@ -1084,23 +1085,9 @@ namespace blocksci {
                     unsupported = true;
                     break;
                 }
-                valueCounts[o.getValue()]++;
+                maxCount = std::max(maxCount, ++valueCounts[o.getValue()]);
             }
-            if (unsupported) {
-                return false;
-            }
-
-            // ---------------------------------------------------------
-            // 2. Find most common output value (the "mix amount")
-            // ---------------------------------------------------------
-            int maxCount = 0;
-            for (const auto &p : valueCounts) {
-                if (p.second > maxCount) {
-                    maxCount = p.second;
-                }
-            }
-
-            if (maxCount < 5) {
+            if (unsupported || maxCount < 5) {
                 return false;
             }
 
