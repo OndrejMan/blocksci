@@ -1063,171 +1063,127 @@ namespace blocksci {
                    type == AddressType::Enum::MULTISIG;
         }
 
-        bool isJoinMarketCoinJoin(const Transaction &tx) {
-            if (isWasabi1CoinJoin(tx) || isWasabi2CoinJoin(tx) || isWhirlpoolCoinJoin(tx) || isAshigaruCoinJoin(tx)) {
+        // Both entry points short-circuit at the same check. The bulk scan compiles
+        // out all rule recording, including construction of the diagnostics vector.
+        template <bool Explain>
+        static bool evaluateJoinMarket(const Transaction &tx, JoinMarketExplanation *trace) {
+            auto check = [trace](const char *name, bool passed, double observed, const char *comparison, double limit) {
+                if (Explain) {
+                    trace->rules.push_back({name, passed, observed, comparison, limit});
+                }
+                return passed;
+            };
+            auto rejectIf = [&](const char *name, bool condition) {
+                check(name, !condition, condition, "<=", 0);
+                return condition;
+            };
+            auto atMost = [&](const char *name, double observed, double limit) {
+                return check(name, observed <= limit, observed, "<=", limit);
+            };
+            auto atLeast = [&](const char *name, double observed, double limit) {
+                return check(name, observed >= limit, observed, ">=", limit);
+            };
+
+            if (rejectIf("wasabi1_overlap", isWasabi1CoinJoin(tx)) ||
+                rejectIf("wasabi2_overlap", isWasabi2CoinJoin(tx)) ||
+                rejectIf("whirlpool_overlap", isWhirlpoolCoinJoin(tx)) ||
+                rejectIf("ashigaru_overlap", isAshigaruCoinJoin(tx))) {
                 return false;
             }
 
             const auto &inputs = tx.inputs();
             const auto &outputs = tx.outputs();
-
-            if (inputs.size() == 0 || outputs.size() == 0) {
-                return false;
-            }
-
-            // ---------------------------------------------------------
-            // 1. Reject OP_RETURN outputs
-            // ---------------------------------------------------------
-            std::unordered_map<int64_t, int> valueCounts;
-            for (const auto &o : outputs) {
-                if (o.getAddress().getType() == AddressType::Enum::NULL_DATA) {
-                    return false;
-                }
-                if (o.getType() == AddressType::Enum::NONSTANDARD) {
-                    return false;
-                }
-                valueCounts[o.getValue()]++;
-            }
-
-            // ---------------------------------------------------------
-            // 2. Find most common output value (the "mix amount")
-            // ---------------------------------------------------------
-            int maxCount = 0;
-            for (const auto &p : valueCounts) {
-                if (p.second > maxCount) {
-                    maxCount = p.second;
-                }
-            }
-
-            if (maxCount < 5) {
-                return false;
-            }
-
-            // Only one denomination is allowed to repeat (and only one value should have maxCount)
-            int maxCountValues = 0;  // Count how many different values have maxCount
-            for (const auto &p : valueCounts) {
-                if (p.second > 1 && p.second != maxCount) {
-                    return false;
-                }
-                if (p.second == maxCount) {
-                    maxCountValues++;
-                }
-            }
-
-            // Ensure only one value has the maximum count
-            if (maxCountValues != 1) {
-                return false;
-            }
-
-            // ---------------------------------------------------------
-            // 3. Input / Output sanity checks
-            // ---------------------------------------------------------
             const size_t numIns = inputs.size();
             const size_t numOuts = outputs.size();
-            const size_t participantCount = static_cast<size_t>(maxCount);
-
-            // Basic structural sanity - JoinMarket needs reasonable input/output counts
-            if (numIns < 2 || numOuts < 3) {  // Minimum for any coinjoin
+            if (!atLeast("input_count", numIns, 2) || !atLeast("output_count", numOuts, 3)) {
                 return false;
             }
 
-            // Each mix output belongs to one participant, who must contribute
-            // at least one input. Allow at most five inputs per mix output on average.
-            if (numIns < participantCount || numIns > 5 * participantCount) {
-                return false;
-            }
-
-            // Outputs should not exceed twice the number of equal mix outputs
-            if (numOuts > (2 * maxCount + 1)) {
-                return false;
-            }
-
-            // ---------------------------------------------------------
-            // 4. Address reuse filter
-            // ---------------------------------------------------------
-            std::unordered_map<Address, int> scriptCounts;
-            for (const auto &i : inputs) {
-                scriptCounts[i.getAddress()]++;
-            }
+            std::unordered_map<int64_t, int> valueCounts;
+            int maxCount = 0;
+            bool unsupported = false;
             for (const auto &o : outputs) {
-                scriptCounts[o.getAddress()]++;
-            }
-
-            int maxReuse = 0;
-            for (const auto &p : scriptCounts) {
-                if (p.second > maxReuse) {
-                    maxReuse = p.second;
-                }
-            }
-
-            if (maxReuse > 1) {
-                return false;
-            }
-
-            // ---------------------------------------------------------
-            // 5. Output uniqueness sanity
-            // ---------------------------------------------------------
-            std::unordered_set<Address> uniqueOutputs;
-            for (const auto &o : outputs) {
-                uniqueOutputs.insert(o.getAddress());
-            }
-            if (uniqueOutputs.size() != numOuts) {
-                return false;
-            }
-
-            // ---------------------------------------------------------
-            // 6. Change output count validation
-            // ---------------------------------------------------------
-            int64_t mixValue = 0;
-            for (const auto &p : valueCounts) {
-                if (p.second == maxCount) {
-                    mixValue = p.first;
+                if (o.getAddress().getType() == AddressType::Enum::NULL_DATA ||
+                    o.getType() == AddressType::Enum::NONSTANDARD) {
+                    unsupported = true;
                     break;
                 }
+                maxCount = std::max(maxCount, ++valueCounts[o.getValue()]);
+            }
+            if (rejectIf("unsupported_output_script", unsupported) ||
+                !atLeast("mix_output_count", maxCount, 5)) {
+                return false;
             }
 
-            // Mix value should be above dust threshold (10,000 satoshis minimum)
-            if (mixValue < 10000) {
+            // Report the largest secondary frequency regardless of hash iteration order.
+            int64_t mixValue = 0;
+            int maxCountValues = 0;
+            int maxChangeCount = 0;
+            for (const auto &p : valueCounts) {
+                if (p.second == maxCount) {
+                    ++maxCountValues;
+                    mixValue = p.first;
+                } else {
+                    maxChangeCount = std::max(maxChangeCount, p.second);
+                }
+            }
+            if (!atMost("unique_mix_value", maxCountValues, 1) ||
+                !atMost("repeated_change", maxChangeCount, 1)) {
+                return false;
+            }
+
+            // Each participant contributes one to five inputs on average.
+            if (!atLeast("inputs_per_mix_output_min", numIns, maxCount) ||
+                !atMost("inputs_per_mix_output_max", numIns, 5 * maxCount) ||
+                !atMost("output_count_max", numOuts, 2 * maxCount + 1)) {
+                return false;
+            }
+
+            // This covers duplicate outputs as well as input and cross-side reuse.
+            std::unordered_map<Address, int> scriptCounts;
+            int maxReuse = 0;
+            for (const auto &i : inputs) {
+                maxReuse = std::max(maxReuse, ++scriptCounts[i.getAddress()]);
+            }
+            for (const auto &o : outputs) {
+                maxReuse = std::max(maxReuse, ++scriptCounts[o.getAddress()]);
+            }
+            if (!atMost("no_address_reuse", maxReuse, 1) || !atLeast("mix_value", mixValue, 10000)) {
                 return false;
             }
 
             int changeOutputCount = 0;
+            int64_t minChange = 0;
             for (const auto &o : outputs) {
                 if (o.getValue() != mixValue) {
-                    changeOutputCount++;
-                    // Count suspiciously small change outputs (< 5000 sats)
-                    if (o.getValue() < 5000) {
-                        return false;
+                    if (changeOutputCount == 0 || o.getValue() < minChange) {
+                        minChange = o.getValue();
                     }
+                    ++changeOutputCount;
                 }
             }
-
-            // For N participants, allow 0 to N change outputs
-            // 0 = no participant has change (all inputs exactly equal mix amount)
-            // N = every participant has change
-            if (changeOutputCount > maxCount) {
+            if ((changeOutputCount && !atLeast("change_values", minChange, 5000)) ||
+                !atMost("change_output_count", changeOutputCount, maxCount)) {
                 return false;
             }
 
-            // ---------------------------------------------------------
-            // 7. Script-type cohesion
-            // ---------------------------------------------------------
             int segwitInputCount = 0;
             for (const auto &i : inputs) {
                 if (isSegwitType(i.getType())) {
-                    segwitInputCount++;
+                    ++segwitInputCount;
                 }
             }
+            return atLeast("segwit_inputs", static_cast<double>(segwitInputCount) / numIns, 0.3);
+        }
 
-            double segwitFraction = static_cast<double>(segwitInputCount) / numIns;
-            if (segwitFraction < 0.3) {
-                return false;
-            }
+        bool isJoinMarketCoinJoin(const Transaction &tx) {
+            return evaluateJoinMarket<false>(tx, nullptr);
+        }
 
-            // ---------------------------------------------------------
-            // If we got this far, it's a valid JoinMarket CoinJoin
-            // ---------------------------------------------------------
-            return true;
+        JoinMarketExplanation explainJoinMarket(const Transaction &tx) {
+            JoinMarketExplanation trace{};
+            trace.isCoinjoin = evaluateJoinMarket<true>(tx, &trace);
+            return trace;
         }
 
         ConsolidationType getConsolidationType(const Transaction &tx, double inputOutputRatio) {

@@ -33,7 +33,8 @@ class SyntheticUnderfundedJoinMarketShape {
 public:
     blocksci::Transaction transaction;
 
-    SyntheticUnderfundedJoinMarketShape()
+    explicit SyntheticUnderfundedJoinMarketShape(
+        blocksci::AddressType::Enum lastOutputType = blocksci::AddressType::WITNESS_PUBKEYHASH)
         : rawTx(new (storage.data()) blocksci::RawTransaction(0, 0, 0, inputCount, mixOutputCount)),
           data{rawTx, &version, &hash, spentOutputNums.data(), sequenceNums.data()},
           transaction(data, 0, 1, 1, access) {
@@ -43,19 +44,40 @@ public:
                 0, index, blocksci::AddressType::WITNESS_PUBKEYHASH, mixDenomination);
         }
         for (uint16_t index = 0; index < mixOutputCount; ++index) {
-            new (&inouts[inputCount + index]) blocksci::Inout(
-                0, inputCount + index, blocksci::AddressType::WITNESS_PUBKEYHASH, mixDenomination);
+            const auto type =
+                index + 1 == mixOutputCount ? lastOutputType : blocksci::AddressType::WITNESS_PUBKEYHASH;
+            new (&inouts[inputCount + index]) blocksci::Inout(0, inputCount + index, type, mixDenomination);
         }
     }
 };
 
 }  // namespace
 
+TEST(JoinMarketCoinJoinTest, RejectsUnsupportedScriptsBeforeCheckingMixCount) {
+    for (auto type : {blocksci::AddressType::NULL_DATA, blocksci::AddressType::NONSTANDARD}) {
+        SyntheticUnderfundedJoinMarketShape round(type);
+        EXPECT_FALSE(blocksci::heuristics::isJoinMarketCoinJoin(round.transaction));
+        const auto trace = blocksci::heuristics::explainJoinMarket(round.transaction);
+        EXPECT_FALSE(trace.isCoinjoin);
+        ASSERT_FALSE(trace.rules.empty());
+        const auto &failure = trace.rules.back();
+        EXPECT_STREQ(failure.name, "unsupported_output_script");
+        EXPECT_FALSE(failure.passed);
+        EXPECT_EQ(failure.observed, 1);
+        EXPECT_STREQ(failure.comparison, "<=");
+        EXPECT_EQ(failure.threshold, 0);
+    }
+}
+
 TEST(JoinMarketCoinJoinTest, RejectsFewerInputsThanEqualMixOutputs) {
     SyntheticUnderfundedJoinMarketShape transaction;
 
     EXPECT_FALSE(blocksci::heuristics::isJoinMarketCoinJoin(transaction.transaction));
     EXPECT_FALSE(blocksci::heuristics::isCoinjoinOfGivenType(transaction.transaction, "joinmarket"));
+    const auto trace = blocksci::heuristics::explainJoinMarket(transaction.transaction);
+    ASSERT_FALSE(trace.rules.empty());
+    EXPECT_FALSE(trace.isCoinjoin);
+    EXPECT_STREQ(trace.rules.back().name, "inputs_per_mix_output_min");
 }
 
 namespace {
@@ -68,7 +90,7 @@ constexpr int64_t roundMixAmount = 1'500'000;
 // `reuseInputAddress` makes the second input spend from the first input's address.
 class SyntheticJoinMarketRound {
     alignas(std::max_align_t) std::array<
-        std::byte, sizeof(blocksci::RawTransaction) + (roundInputCount + mixOutputCount) * sizeof(blocksci::Inout)>
+        std::byte, sizeof(blocksci::RawTransaction) + (roundInputCount + 2 * mixOutputCount) * sizeof(blocksci::Inout)>
         storage{};
     std::array<uint16_t, roundInputCount> spentOutputNums{};
     std::array<uint32_t, roundInputCount> sequenceNums{};
@@ -81,8 +103,8 @@ class SyntheticJoinMarketRound {
 public:
     blocksci::Transaction transaction;
 
-    explicit SyntheticJoinMarketRound(bool reuseInputAddress)
-        : rawTx(new (storage.data()) blocksci::RawTransaction(0, 0, 0, roundInputCount, mixOutputCount)),
+    explicit SyntheticJoinMarketRound(bool reuseInputAddress, uint16_t changeCount = 0, int64_t change = 1'500'100)
+        : rawTx(new (storage.data()) blocksci::RawTransaction(0, 0, 0, roundInputCount, mixOutputCount + changeCount)),
           data{rawTx, &version, &hash, spentOutputNums.data(), sequenceNums.data()},
           transaction(data, 0, 1, 1, access) {
         auto *inouts = reinterpret_cast<blocksci::Inout *>(rawTx + 1);
@@ -91,9 +113,10 @@ public:
             new (&inouts[index]) blocksci::Inout(
                 0, addressNum, blocksci::AddressType::WITNESS_PUBKEYHASH, roundMixAmount);
         }
-        for (uint16_t index = 0; index < mixOutputCount; ++index) {
+        for (uint16_t index = 0; index < mixOutputCount + changeCount; ++index) {
             new (&inouts[roundInputCount + index]) blocksci::Inout(
-                0, roundInputCount + index, blocksci::AddressType::WITNESS_PUBKEYHASH, roundMixAmount);
+                0, roundInputCount + index, blocksci::AddressType::WITNESS_PUBKEYHASH,
+                index < mixOutputCount ? roundMixAmount : change);
         }
     }
 };
@@ -104,6 +127,38 @@ TEST(JoinMarketCoinJoinTest, AcceptsOneInputAddressPerParticipant) {
     SyntheticJoinMarketRound round(false);
 
     EXPECT_TRUE(blocksci::heuristics::isJoinMarketCoinJoin(round.transaction));
+    const auto trace = blocksci::heuristics::explainJoinMarket(round.transaction);
+    EXPECT_TRUE(trace.isCoinjoin);
+    ASSERT_FALSE(trace.rules.empty());
+    for (const auto &rule : trace.rules) {
+        EXPECT_TRUE(rule.passed) << rule.name;
+    }
+}
+
+TEST(JoinMarketCoinJoinTest, ExplainsRepeatedChangeEvenWhenItIsLessFrequentThanTheMix) {
+    SyntheticJoinMarketRound round(false, 4);
+    const auto trace = blocksci::heuristics::explainJoinMarket(round.transaction);
+    EXPECT_EQ(trace.isCoinjoin, blocksci::heuristics::isJoinMarketCoinJoin(round.transaction));
+    EXPECT_FALSE(trace.isCoinjoin);
+    ASSERT_FALSE(trace.rules.empty());
+    const auto &failure = trace.rules.back();
+    EXPECT_FALSE(failure.passed);
+    EXPECT_STREQ(failure.name, "repeated_change");
+    EXPECT_EQ(failure.observed, 4);
+    EXPECT_EQ(failure.threshold, 1);
+}
+
+TEST(JoinMarketCoinJoinTest, DistinguishesTiedMixAmountsAndSmallChange) {
+    SyntheticJoinMarketRound tie(false, mixOutputCount);
+    SyntheticJoinMarketRound small(false, 1, 4999);
+    const auto tied = blocksci::heuristics::explainJoinMarket(tie.transaction);
+    const auto dust = blocksci::heuristics::explainJoinMarket(small.transaction);
+    ASSERT_FALSE(tied.rules.empty());
+    ASSERT_FALSE(dust.rules.empty());
+    EXPECT_FALSE(tied.isCoinjoin);
+    EXPECT_FALSE(dust.isCoinjoin);
+    EXPECT_STREQ(tied.rules.back().name, "unique_mix_value");
+    EXPECT_STREQ(dust.rules.back().name, "change_values");
 }
 
 // Two inputs from one address leave fewer unique input addresses than participants. The
@@ -112,4 +167,7 @@ TEST(JoinMarketCoinJoinTest, RejectsParticipantsSharingAnInputAddress) {
     SyntheticJoinMarketRound round(true);
 
     EXPECT_FALSE(blocksci::heuristics::isJoinMarketCoinJoin(round.transaction));
+    const auto trace = blocksci::heuristics::explainJoinMarket(round.transaction);
+    ASSERT_FALSE(trace.rules.empty());
+    EXPECT_STREQ(trace.rules.back().name, "no_address_reuse");
 }
