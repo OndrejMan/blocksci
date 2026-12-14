@@ -3,6 +3,7 @@
 #include <blocksci/address/address.hpp>
 #include <blocksci/chain/access.hpp>
 #include <blocksci/chain/blockchain.hpp>
+#include <blocksci/chain/coinjoin_degradation.hpp>
 #include <blocksci/chain/coinjoin_link_reduction.hpp>
 #include <blocksci/chain/coinjoin_mix_events.hpp>
 #include <blocksci/cluster/cluster.hpp>
@@ -786,9 +787,11 @@ void init_coinjoin_module(py::class_<Blockchain> &cl) {
                         return {};
                     }
 
+                    const auto spendTime = tx.block().timestamp();
                     for (const auto &input : tx.inputs()) {
                         auto inputTx = input.getSpentTx();
-                        if (tx.block().timestamp() - inputTx.block().timestamp() > daysToConsider * 24 * 60 * 60) {
+                        if (!coinjoin::detail::withinConsolidationWindow(inputTx.block().timestamp(), spendTime,
+                                                                         daysToConsider)) {
                             continue;
                         }
 
