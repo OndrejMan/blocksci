@@ -23,6 +23,7 @@
 #include <future>
 #include <iostream>
 #include <stdexcept>
+#include <system_error>
 
 #ifdef BLOCKSCI_FILE_PARSER
 
@@ -177,6 +178,17 @@ void ChainIndex<FileTag>::update(const ConfigType &config, blocksci::BlockHeight
                 std::cout << "\r" << (static_cast<double>(filesDone) / static_cast<double>(fileCount)) * 100 << "% done fetching block headers" << std::flush;
                 
             }, fileNum));
+        }
+        int nextFileToFinish = firstFile;
+        for (auto &future : blockFutures) {
+            try {
+                future.get();
+            } catch (const std::error_code &error) {
+                throw BlockFileReadError(localConfig.pathForBlockFile(nextFileToFinish).str() + ": " + error.message());
+            } catch (const std::exception &error) {
+                throw BlockFileReadError(localConfig.pathForBlockFile(nextFileToFinish).str() + ": " + error.what());
+            }
+            ++nextFileToFinish;
         }
     }
     

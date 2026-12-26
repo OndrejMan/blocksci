@@ -525,7 +525,13 @@ int main(int argc, char * argv[]) {
 
             auto config = getBaseConfig(configFilePath);
             lockDataDirectory(config);
-            updateChain(configFilePath, selected == mode::update);
+            try {
+                updateChain(configFilePath, selected == mode::update);
+            } catch (const BlockFileReadError &error) {
+                std::cerr << "Failed to read block file " << error.what() << '\n';
+                unlockDataDirectory(config);
+                return 1;
+            }
             unlockDataDirectory(config);
             break;
         }

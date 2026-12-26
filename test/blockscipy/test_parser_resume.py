@@ -1,4 +1,4 @@
-"""Disk parser cursor regression; run against a rebuilt blocksci_parser."""
+"""Disk parser cursor regressions; run against a rebuilt blocksci_parser."""
 import json
 from pathlib import Path
 import shutil
@@ -7,31 +7,71 @@ import subprocess
 import pytest
 
 
-@pytest.mark.btc
-def test_resume_cursor_survives_an_empty_preallocated_tail(tmp_path):
+REGTEST_BLOCKS = Path(__file__).resolve().parents[1] / "files/btc/regtest/blocks/blk00000.dat"
+
+
+@pytest.fixture
+def disk_parser(tmp_path):
     parser = shutil.which("blocksci_parser")
     if parser is None:
         pytest.skip("requires the rebuilt parser")
-    fixture = Path(__file__).resolve().parents[1] / "files/btc/regtest/blocks/blk00000.dat"
     source = tmp_path / "source"
-    (source / "blocks").mkdir(parents=True)
-    shutil.copyfile(fixture, source / "blocks/blk00000.dat")
-    (source / "blocks/blk00001.dat").write_bytes(bytes(4096))
+    blocks = source / "blocks"
+    blocks.mkdir(parents=True)
     index = tmp_path / "index"
     index.mkdir()
     config = index / "config.json"
     subprocess.run([parser, str(config), "generate-config", "bitcoin_regtest", str(index / "parsed"),
                     "--disk", str(source)], check=True, capture_output=True)
-    subprocess.run([parser, str(config), "update"], check=True, capture_output=True)
-    cursor_path = index / "parsed/parser/blockList.dat.resume.json"
+    return [parser, str(config), "update"], blocks, index / "parsed/parser"
+
+
+@pytest.mark.btc
+def test_resume_cursor_survives_an_empty_preallocated_tail(disk_parser):
+    update, blocks, index = disk_parser
+    shutil.copyfile(REGTEST_BLOCKS, blocks / "blk00000.dat")
+    (blocks / "blk00001.dat").write_bytes(bytes(4096))
+    subprocess.run(update, check=True, capture_output=True)
+    cursor_path = index / "blockList.dat.resume.json"
     cursor = json.loads(cursor_path.read_text())
     assert cursor["file_number"] == 0
-    assert cursor["data_offset"] + cursor["block_size"] <= fixture.stat().st_size
+    assert cursor["data_offset"] + cursor["block_size"] <= REGTEST_BLOCKS.stat().st_size
     # No new data: preserve the same cursor despite the empty next file.
-    subprocess.run([parser, str(config), "update"], check=True, capture_output=True)
+    subprocess.run(update, check=True, capture_output=True)
     assert json.loads(cursor_path.read_text()) == cursor
     # Missing the real resume file is an error, never a successful no-op update.
-    (source / "blocks/blk00000.dat").unlink()
-    failed = subprocess.run([parser, str(config), "update"], capture_output=True, text=True)
+    (blocks / "blk00000.dat").unlink()
+    failed = subprocess.run(update, capture_output=True, text=True)
     assert failed.returncode != 0
     assert "resume block file is missing" in failed.stdout + failed.stderr
+
+
+@pytest.mark.btc
+def test_failed_block_file_read_preserves_index_and_cursor(disk_parser):
+    update, blocks, index = disk_parser
+    data = REGTEST_BLOCKS.read_bytes()
+    magic = data[:4]
+    last = data.rindex(magic)
+    penultimate = data.rindex(magic, 0, last)
+    (blocks / "blk00000.dat").write_bytes(data[:penultimate])
+    subprocess.run(update, check=True, capture_output=True)
+    block_list = index / "blockList.dat"
+    cursor = index / "blockList.dat.resume.json"
+    previous_index = block_list.read_bytes()
+    previous_cursor = cursor.read_bytes()
+
+    # The middle file lacks the length field. A later worker can still read a valid block.
+    broken = blocks / "blk00001.dat"
+    broken.write_bytes(magic)
+    (blocks / "blk00002.dat").write_bytes(data[last:])
+    failed = subprocess.run(update, capture_output=True, text=True, timeout=30)
+    assert failed.returncode == 1
+    assert broken.name in failed.stderr
+    assert block_list.read_bytes() == previous_index
+    assert cursor.read_bytes() == previous_cursor
+
+    # Repairing the file must be enough to retry without removing a stale parser lock.
+    broken.write_bytes(data[penultimate:last])
+    retry = subprocess.run(update, check=True, capture_output=True, text=True, timeout=30)
+    assert "Adding 2 blocks" in retry.stdout
+    assert json.loads(cursor.read_text())["file_number"] == 2

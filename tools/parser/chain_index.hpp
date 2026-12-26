@@ -25,6 +25,7 @@
 #include <vector>
 #include <cstdint>
 #include <limits>
+#include <stdexcept>
 
 class CBlockIndex;
 struct blockinfo_t;
@@ -138,6 +139,10 @@ struct BlockInfo<RPCTag> : BlockInfoBase {
                 tx
         );
     }
+};
+
+struct BlockFileReadError : std::runtime_error {
+    using std::runtime_error::runtime_error;
 };
 
 /** Holds the current set/state of blocks for the parser
