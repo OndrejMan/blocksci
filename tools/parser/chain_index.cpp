@@ -119,7 +119,6 @@ void ChainIndex<FileTag>::update(const ConfigType &config, blocksci::BlockHeight
     auto maxFileNum = maxBlockFileNum(fileNum, config);
     
     auto localConfig = config;
-    bool hasResumeBlock = !blockList.empty();
     
     std::mutex m;
     
@@ -153,14 +152,20 @@ void ChainIndex<FileTag>::update(const ConfigType &config, blocksci::BlockHeight
                 // cursor belongs to the last actual block, not that empty tail.
                 if (!blocks.empty()) {
                     const auto &lastBlock = blocks.back();
-                    const bool isFirstBlockFound = !hasResumeBlock;
-                    const bool isInLaterFile = lastBlock.nFile > newestBlock.nFile;
-                    const bool isInSameFile = lastBlock.nFile == newestBlock.nFile;
-                    const bool isAtLaterPosition = lastBlock.nDataPos > newestBlock.nDataPos;
-                    const bool isLaterInSameFile = isInSameFile && isAtLaterPosition;
-                    if (isFirstBlockFound || isInLaterFile || isLaterInSameFile) {
+                    const bool hasResumeBlock = !blockList.empty();
+                    bool shouldUpdate = true;
+
+                    if (hasResumeBlock) {
+                        const bool isInLaterFile = lastBlock.nFile > newestBlock.nFile;
+                        const bool isInSameFile = lastBlock.nFile == newestBlock.nFile;
+                        const bool isAtLaterPosition = lastBlock.nDataPos > newestBlock.nDataPos;
+                        const bool isLaterInSameFile = isInSameFile && isAtLaterPosition;
+
+                        shouldUpdate = isInLaterFile || isLaterInSameFile;
+                    }
+
+                    if (shouldUpdate) {
                         newestBlock = lastBlock;
-                        hasResumeBlock = true;
                     }
                 }
                 
