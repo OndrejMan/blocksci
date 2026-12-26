@@ -133,5 +133,21 @@ dependencies = [
     "zipp==3.20.2",
 ]
 
+[dependency-groups]
+benchmark = ["pytest-benchmark>=3.2.3"]
+docs = ["cmake", "sphinx-rtd-theme"]
+dev = ["deptry"]
+
 [tool.uv]
 package = false
+default-groups = []
+
+[tool.deptry]
+# The environment also supplies the notebooks, tests and native build.
+ignore = ["DEP002"]
+extend_exclude = [".*/pybind11(/.*)?$"]
+
+[tool.deptry.package_module_name_map]
+python-dateutil = ["dateutil"]
+ipython = ["IPython"]
+pycryptodome = ["Crypto"]
