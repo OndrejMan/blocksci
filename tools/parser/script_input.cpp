@@ -150,7 +150,7 @@ void ScriptInputData<blocksci::AddressType::Enum::WITNESS_SCRIPTHASH>::process(A
     wrappedScriptInput->setScriptNum(scriptNum);
 }
 
-ScriptInputData<blocksci::AddressType::Enum::WITNESS_UNKNOWN>::ScriptInputData(const InputView &inputView, const blocksci::CScriptView &, const RawTransaction &, const SpendData<blocksci::AddressType::Enum::WITNESS_UNKNOWN> &) {
+WitnessProgramInput::WitnessProgramInput(const InputView &inputView) {
     for (size_t i = 0; i < inputView.witnessStack.size(); i++) {
         auto &stackItem = inputView.witnessStack[i];
         auto itemBegin = reinterpret_cast<const unsigned char *>(stackItem.itemBegin);

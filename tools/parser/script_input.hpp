@@ -91,12 +91,17 @@ struct ScriptInputData<blocksci::AddressType::Enum::MULTISIG> : public ScriptInp
     ScriptInputData(const InputView &inputView, const blocksci::CScriptView &scriptView, const RawTransaction &tx, const SpendData<blocksci::AddressType::Enum::MULTISIG> &spendData);
 };
 
-template<>
-struct ScriptInputData<blocksci::AddressType::Enum::WITNESS_UNKNOWN> : public ScriptInputDataBase {
+struct WitnessProgramInput : public ScriptInputDataBase {
     blocksci::CScript script;
-    
+    WitnessProgramInput() = default;
+    explicit WitnessProgramInput(const InputView &inputView);
+};
+
+template<>
+struct ScriptInputData<blocksci::AddressType::WITNESS_UNKNOWN> : public WitnessProgramInput {
     ScriptInputData() = default;
-    ScriptInputData(const InputView &inputView, const blocksci::CScriptView &scriptView, const RawTransaction &tx, const SpendData<blocksci::AddressType::Enum::WITNESS_UNKNOWN> &);
+    ScriptInputData(const InputView &input, const blocksci::CScriptView &, const RawTransaction &,
+                    const SpendData<blocksci::AddressType::WITNESS_UNKNOWN> &) : WitnessProgramInput(input) {}
 };
 
 class AnyScriptInput;

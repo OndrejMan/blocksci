@@ -118,9 +118,15 @@ void AddressWriter::serializeInputImp(const ScriptInput<AddressType::NONSTANDARD
     file.write<1>(input.scriptNum - 1, data);
 }
 
-void AddressWriter::serializeInputImp(const ScriptInput<AddressType::WITNESS_UNKNOWN> &input, ScriptFile<DedupAddressType::WITNESS_UNKNOWN> &file) {
+template <AddressType::Enum type>
+static void writeWitnessInput(const ScriptInput<type> &input, ScriptFile<dedupType(type)> &file) {
     blocksci::WitnessUnknownSpendScriptData scriptData(static_cast<uint32_t>(input.data.script.size()));
     blocksci::ArbitraryLengthData<blocksci::WitnessUnknownSpendScriptData> data(scriptData);
     data.add(input.data.script.begin(), input.data.script.end());
-    file.write<1>(input.scriptNum - 1, data);
+    file.template write<1>(input.scriptNum - 1, data);
+}
+
+void AddressWriter::serializeInputImp(const ScriptInput<AddressType::WITNESS_UNKNOWN> &input,
+                                      ScriptFile<DedupAddressType::WITNESS_UNKNOWN> &file) {
+    writeWitnessInput(input, file);
 }
