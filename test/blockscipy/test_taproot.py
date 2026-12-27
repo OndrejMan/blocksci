@@ -52,6 +52,14 @@ def test_taproot_lookup_and_reuse(taproot_chain):
     assert spend.is_wasabi2_coinjoin_with_input_count(5)
 
 
+def test_taproot_address_ranges(taproot_chain):
+    chain, data = taproot_chain
+    addresses = chain.addresses(blocksci.address_type.witness_taproot)
+    assert data["address"] in addresses.address_string
+    spent = addresses.where(lambda addr: addr.has_been_spent)
+    assert data["address"] in spent.address_string
+
+
 @pytest.mark.parametrize("name, version", [("v2", 2), ("anchor", 1)])
 def test_unknown_witness_remains_eligible_for_wasabi2(taproot_chain, name, version):
     chain, data = taproot_chain
