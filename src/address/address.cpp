@@ -251,6 +251,12 @@ namespace blocksci {
                         return Address{*addressNum, AddressType::WITNESS_SCRIPTHASH, access};
                     }
                 }
+            } else if (decoded.first == 1 && decoded.second.size() == 32) {
+                uint256 program(decoded.second.begin(), decoded.second.end());
+                auto addressNum = access.getHashIndex().lookupAddress<AddressType::WITNESS_TAPROOT>(program);
+                if (addressNum) {
+                    return Address{*addressNum, AddressType::WITNESS_TAPROOT, access};
+                }
             }
             return ranges::nullopt;
         }
@@ -286,6 +292,9 @@ namespace blocksci {
     }
     
     std::vector<Address> getAddressesWithPrefix(const std::string &prefix, DataAccess &access) {
+        if (prefix.find(access.config.chainConfig.segwitPrefix + "1p") == 0) {
+            return getAddressesWithPrefixImp<AddressType::WITNESS_TAPROOT>(prefix, access);
+        }
         if (prefix.compare(0, 1, "1") == 0) {
             return getAddressesWithPrefixImp<AddressType::Enum::PUBKEYHASH>(prefix, access);
         } else if (prefix.compare(0, 1, "3") == 0) {
