@@ -307,6 +307,7 @@ uint256 compute_hashindex_addressrange_hash(const DataAccess &access) {
     hash_addressrange<AddressType::SCRIPTHASH>(sha256, access);
     hash_addressrange<AddressType::WITNESS_PUBKEYHASH>(sha256, access);
     hash_addressrange<AddressType::WITNESS_SCRIPTHASH>(sha256, access);
+    hash_addressrange<AddressType::WITNESS_TAPROOT>(sha256, access);
 
     SHA256_Final(reinterpret_cast<unsigned char *>(&hash), &sha256);
     return hash;
@@ -437,6 +438,8 @@ int main(int argc, char * argv[]) {
 
     auto witnessunknown_hash = compute_witness_hash<DedupAddressType::WITNESS_UNKNOWN>(dataAccess);
     std::cout << witnessunknown_hash.GetHex() <<  " (WITNESS_UNKNOWN)" << std::endl;
+    auto taproot_hash = compute_witness_hash<DedupAddressType::WITNESS_TAPROOT>(dataAccess);
+    std::cout << taproot_hash.GetHex() << " (WITNESS_TAPROOT)" << std::endl;
 
     auto nonstandard_hash = compute_scriptdata_hash<DedupAddressType::NONSTANDARD>(dataAccess);
     std::cout << nonstandard_hash.GetHex() <<  " (NONSTANDARD)" << std::endl;
