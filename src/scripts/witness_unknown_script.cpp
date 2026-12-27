@@ -23,11 +23,11 @@ namespace blocksci {
 
     ScriptAddress<AddressType::WITNESS_UNKNOWN>::ScriptAddress(uint32_t addressNum_, DataAccess &access_) : ScriptAddress(addressNum_, access_.getScripts().getScriptData<dedupType(addressType)>(addressNum_), access_) {}
     
-    uint8_t ScriptAddress<AddressType::WITNESS_UNKNOWN>::witnessVersion() const {
+    uint8_t WitnessProgramBase::witnessVersion() const {
         return getData()->witnessVersion;
     }
     
-    ranges::optional<ranges::any_view<ranges::any_view<unsigned char>>> ScriptAddress<AddressType::WITNESS_UNKNOWN>::getWitnessStack() const {
+    ranges::optional<ranges::any_view<ranges::any_view<unsigned char>>> WitnessProgramBase::getWitnessStack() const {
         if (rawInputData != nullptr) {
             return rawInputData->scriptData | ranges::views::split(0xfe);
         } else {
@@ -35,15 +35,15 @@ namespace blocksci {
         }
     }
     
-    CScriptView ScriptAddress<AddressType::WITNESS_UNKNOWN>::getWitnessScript() const {
+    CScriptView WitnessProgramBase::getWitnessScript() const {
         return {getData()->scriptData.begin(), getData()->scriptData.end()};
     }
     
-    std::string ScriptAddress<AddressType::WITNESS_UNKNOWN>::getWitnessScriptString() const {
+    std::string WitnessProgramBase::getWitnessScriptString() const {
         return ScriptToAsmStr(getWitnessScript());
     }
 
-    std::string ScriptAddress<AddressType::WITNESS_UNKNOWN>::addressString() const {
+    std::string WitnessProgramBase::addressString() const {
         std::vector<uint8_t> witprog;
         auto witnessScript = getWitnessScript();
         witprog.insert(witprog.end(), witnessScript.begin(), witnessScript.end());
