@@ -67,6 +67,8 @@ namespace blocksci {
      */
     class ScriptAccess {
     private:
+        // Different address types can use the same record layout. Select by
+        // position in DedupAddressType::all, not by the file mapper's C++ type.
         using ScriptFilesTuple = to_dedup_address_tuple_t<ScriptFile>;
         ScriptFilesTuple scriptFiles;
         
@@ -78,12 +80,12 @@ namespace blocksci {
         
         template <DedupAddressType::Enum type>
         ScriptFile<type> &getFile() {
-            return *std::get<ScriptFile<type>>(scriptFiles);
+            return std::get<static_cast<size_t>(type)>(scriptFiles);
         }
         
         template <DedupAddressType::Enum type>
         const ScriptFile<type> &getFile() const {
-            return std::get<ScriptFile<type>>(scriptFiles);
+            return std::get<static_cast<size_t>(type)>(scriptFiles);
         }
         
         template <DedupAddressType::Enum type>
