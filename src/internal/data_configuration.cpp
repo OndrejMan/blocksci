@@ -49,7 +49,7 @@ namespace blocksci {
     void checkVersion(const json &jsonConf) {
         uint64_t versionNum = jsonConf.at("version");
         if (versionNum != dataVersion) {
-            throw std::runtime_error("Error, parser data is not in the correct format. To fix you must delete the data file and rerun the parser");
+            throw std::runtime_error("Incompatible BlockSci data version. Generate a new config and reparse into a fresh data directory.");
         }
     }
     

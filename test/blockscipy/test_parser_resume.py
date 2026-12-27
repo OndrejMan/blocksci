@@ -27,6 +27,25 @@ def disk_parser(tmp_path):
 
 
 @pytest.mark.btc
+def test_generate_config_preserves_incompatible_index(disk_parser):
+    update, blocks, index = disk_parser
+    config = Path(update[1])
+    original = json.loads(config.read_text())
+    original["version"] -= 1
+    config.write_text(json.dumps(original))
+    chain = index.parent / "chain"
+    chain.mkdir(parents=True, exist_ok=True)
+    (chain / "block.dat").touch()
+    generate = update[:2] + [
+        "generate-config", "bitcoin_regtest", str(index.parent), "--disk", str(blocks.parent)
+    ]
+    failed = subprocess.run(generate, capture_output=True, text=True)
+    assert failed.returncode == 1
+    assert "fresh data directory" in failed.stderr
+    assert json.loads(config.read_text()) == original
+
+
+@pytest.mark.btc
 def test_resume_cursor_survives_an_empty_preallocated_tail(disk_parser):
     update, blocks, index = disk_parser
     shutil.copyfile(REGTEST_BLOCKS, blocks / "blk00000.dat")

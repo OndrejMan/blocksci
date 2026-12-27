@@ -509,6 +509,15 @@ int main(int argc, char * argv[]) {
                 {"parser", parser}
             };
             
+            if (configFilePath.exists() && (dataDirectoryPath / "chain" / "block.dat").exists()) {
+                // Regenerating a config must not silently relabel an old index.
+                try {
+                    blocksci::checkVersion(blocksci::loadConfig(configFilePath.str()));
+                } catch (const std::exception &error) {
+                    std::cerr << error.what() << '\n';
+                    return 1;
+                }
+            }
             std::ofstream rawConf(configFilePath.str());
             rawConf << std::setw(4) << jsonConf;
             
