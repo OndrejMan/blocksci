@@ -81,7 +81,7 @@ namespace blocksci {
     template <>
     struct DedupAddressInfo<DedupAddressType::WITNESS_TAPROOT> {
         static inline constexpr char name[] = "witness_taproot";
-        static inline constexpr bool equived = false;
+        static inline constexpr bool equived = true;
         static inline constexpr bool spendable = true;
         static inline constexpr bool indexed = true;
         static inline constexpr std::array<AddressType::Enum, 1> equivTypes = {{AddressType::WITNESS_TAPROOT}};

@@ -205,6 +205,7 @@ struct ScriptOutputData<blocksci::AddressType::WITNESS_TAPROOT> : public ScriptO
     blocksci::uint256 program;
 
     explicit ScriptOutputData(blocksci::uint256 program_) : program(program_) {}
+    blocksci::uint256 getHash() const { return program; }
     blocksci::ArbitraryLengthData<blocksci::WitnessScriptData> getData(uint32_t txNum, bool topLevel) const;
 };
 
