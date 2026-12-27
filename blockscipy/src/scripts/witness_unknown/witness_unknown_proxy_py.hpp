@@ -13,5 +13,6 @@
 #include <blocksci/scripts/scripts_fwd.hpp>
 
 void addWitnessUnknownProxyMethods(AllProxyClasses<blocksci::script::WitnessUnknown, ProxyAddress> &cls);
+void addTaprootProxyMethods(AllProxyClasses<blocksci::script::Taproot, ProxyAddress> &cls);
 
 #endif /* witness_unknown_proxy_py_h */

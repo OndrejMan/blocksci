@@ -59,3 +59,7 @@ static void addWitnessProxyMethods(AllProxyClasses<Witness, ProxyAddress> &cls) 
 void addWitnessUnknownProxyMethods(AllProxyClasses<script::WitnessUnknown, ProxyAddress> &cls) {
     addWitnessProxyMethods(cls);
 }
+
+void addTaprootProxyMethods(AllProxyClasses<script::Taproot, ProxyAddress> &cls) {
+    addWitnessProxyMethods(cls);
+}

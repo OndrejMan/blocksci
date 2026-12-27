@@ -25,3 +25,12 @@ void init_witness_unknown(py::class_<script::WitnessUnknown> &cl) {
 void addWitnessUnknownRangeMethods(RangeClasses<script::WitnessUnknown> &classes) {
 	addAllRangeMethods(classes);
 }
+
+void init_taproot(py::class_<script::Taproot> &cl) {
+    cl.def("__repr__", &script::Taproot::toString)
+      .def("__str__", &script::Taproot::toPrettyString);
+}
+
+void addTaprootRangeMethods(RangeClasses<script::Taproot> &classes) {
+    addAllRangeMethods(classes);
+}

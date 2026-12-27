@@ -17,5 +17,7 @@
 
 void init_witness_unknown(pybind11::class_<blocksci::script::WitnessUnknown> &cl);
 void addWitnessUnknownRangeMethods(RangeClasses<blocksci::script::WitnessUnknown> &classes);
+void init_taproot(pybind11::class_<blocksci::script::Taproot> &cl);
+void addTaprootRangeMethods(RangeClasses<blocksci::script::Taproot> &classes);
 
 #endif /* blocksci_witness_unknown_py_h */

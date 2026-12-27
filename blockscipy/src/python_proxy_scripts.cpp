@@ -40,7 +40,8 @@ scripthash(createProxyClasses<script::ScriptHash, ProxyAddress>(m)),
 witnessScripthash(createProxyClasses<script::WitnessScriptHash, ProxyAddress>(m)),
 nulldata(createProxyClasses<script::OpReturn, ProxyAddress>(m)),
 nonstandard(createProxyClasses<script::Nonstandard, ProxyAddress>(m)),
-witnessUnknown(createProxyClasses<script::WitnessUnknown, ProxyAddress>(m)) {}
+witnessUnknown(createProxyClasses<script::WitnessUnknown, ProxyAddress>(m)),
+taproot(createProxyClasses<script::Taproot, ProxyAddress>(m)) {}
 
 void setupScriptProxies(ScriptProxies &proxies) {
     init_proxy_address(proxies.genericAddress);
@@ -55,4 +56,5 @@ void setupScriptProxies(ScriptProxies &proxies) {
     addNonstandardProxyMethods(proxies.nonstandard);
     addNulldataProxyMethods(proxies.nulldata);
     addWitnessUnknownProxyMethods(proxies.witnessUnknown);
+    addTaprootProxyMethods(proxies.taproot);
 }
