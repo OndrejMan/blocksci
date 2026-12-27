@@ -27,7 +27,6 @@ namespace blocksci {
             ADDRESS_TYPE_LIST
             #undef VAL
         };
-        static constexpr size_t size = 10;
 
         /* After preprocessing:
          * using all = std::tuple<std::integral_constant<Enum, NONSTANDARD>, std::integral_constant<Enum, PUBKEY>, std::integral_constant<Enum, PUBKEYHASH>, std::integral_constant<Enum, MULTISIG_PUBKEY>, std::integral_constant<Enum, SCRIPTHASH>, std::integral_constant<Enum, MULTISIG>, std::integral_constant<Enum, NULL_DATA>, std::integral_constant<Enum, WITNESS_PUBKEYHASH>, std::integral_constant<Enum, WITNESS_SCRIPTHASH>, std::integral_constant<Enum, WITNESS_UNKNOWN> >;
@@ -35,6 +34,7 @@ namespace blocksci {
         #define VAL(x) std::integral_constant<Enum, x>
         using all = std::tuple<ADDRESS_TYPE_LIST>;
         #undef VAL
+        static constexpr size_t size = std::tuple_size<all>::value;
         
         static constexpr Enum example = PUBKEY;
     };

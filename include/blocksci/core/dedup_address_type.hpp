@@ -24,12 +24,12 @@ namespace blocksci {
             DEDUP_ADDRESS_TYPE_LIST
 #undef VAL
         };
-        static constexpr size_t size = 6;
 
         // after preprocessing: using all = std::tuple<std::integral_constant<Enum, SCRIPTHASH>, std::integral_constant<Enum, PUBKEY>, std::integral_constant<Enum, MULTISIG>, std::integral_constant<Enum, NULL_DATA>, std::integral_constant<Enum, WITNESS_UNKNOWN>, std::integral_constant<Enum, NONSTANDARD> >;
         #define VAL(x) std::integral_constant<Enum, x>
         using all = std::tuple<DEDUP_ADDRESS_TYPE_LIST>;
         #undef VAL
+        static constexpr size_t size = std::tuple_size<all>::value;
         static constexpr Enum example = PUBKEY;
 
         /* after preprocessing:

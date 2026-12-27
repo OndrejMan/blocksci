@@ -36,7 +36,7 @@ void init_address_type(py::module &m) {
     .value("witness_pubkeyhash", AddressType::Enum::WITNESS_PUBKEYHASH)
     .value("witness_scripthash", AddressType::Enum::WITNESS_SCRIPTHASH)
     .value("witness_unknown", AddressType::Enum::WITNESS_UNKNOWN)
-    .def_property_readonly_static("types", [](py::object) -> std::array<AddressType::Enum, 10> {
+    .def_property_readonly_static("types", [](py::object) -> std::array<AddressType::Enum, AddressType::size> {
         return {{AddressType::Enum::NONSTANDARD, AddressType::Enum::PUBKEY, AddressType::Enum::PUBKEYHASH, 
             AddressType::Enum::MULTISIG_PUBKEY, AddressType::Enum::SCRIPTHASH,
             AddressType::Enum::MULTISIG, AddressType::Enum::NULL_DATA,
