@@ -80,7 +80,7 @@ static bool MatchMultisig(const CScriptView& script, ScriptOutputData<blocksci::
 }
 
 
-ScriptOutputDataType extractScriptData(const blocksci::CScriptView &scriptPubKey, bool p2shActivated, bool witnessActivated) {
+ScriptOutputDataType extractScriptData(const blocksci::CScriptView &scriptPubKey, bool p2shActivated, bool witnessActivated, bool topLevel) {
     using blocksci::AddressType;
     using blocksci::CScript;
     using blocksci::CScriptView;
@@ -107,9 +107,12 @@ ScriptOutputDataType extractScriptData(const blocksci::CScriptView &scriptPubKey
                 // Witness v0 with other script length is treated as nonstandard
                 return ScriptOutputData<AddressType::Enum::NONSTANDARD>{scriptPubKey};
             }
-        } else {
-             return ScriptOutputData<AddressType::Enum::WITNESS_UNKNOWN>(witnessversion, witnessprogram);
         }
+        // BIP 341 only defines Taproot for native (unwrapped) v1 outputs.
+        if (topLevel && witnessversion == 1 && witnessprogram.size() == 32) {
+            return ScriptOutputData<AddressType::WITNESS_TAPROOT>{uint256{witnessprogram.begin(), witnessprogram.end()}};
+        }
+        return ScriptOutputData<AddressType::WITNESS_UNKNOWN>(witnessversion, witnessprogram);
     }
     
     // Provably prunable, data-carrying output
@@ -147,7 +150,7 @@ struct ScriptOutputGenerator {
     }
 };
                      
-AnyScriptOutput::AnyScriptOutput(const blocksci::CScriptView &scriptPubKey, bool p2shActivated, bool witnessActivated) : wrapped(mpark::visit(ScriptOutputGenerator(), extractScriptData(scriptPubKey, p2shActivated, witnessActivated))) {}
+AnyScriptOutput::AnyScriptOutput(const blocksci::CScriptView &scriptPubKey, bool p2shActivated, bool witnessActivated, bool topLevel) : wrapped(mpark::visit(ScriptOutputGenerator(), extractScriptData(scriptPubKey, p2shActivated, witnessActivated, topLevel))) {}
 
 blocksci::RawAddress AnyScriptOutput::address() const {
     return mpark::visit([&](auto &output) { return blocksci::RawAddress{output.scriptNum, output.address_v}; }, wrapped);

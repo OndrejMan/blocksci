@@ -65,7 +65,7 @@ std::pair<AnyScriptOutput, std::unique_ptr<AnyScriptInput>> p2shGenerate(const I
     
     blocksci::CScriptView wrappedOutputScript(lastScript.begin(), lastScript.end());
     blocksci::CScriptView p2shScriptView{wrappedInputBegin, wrappedInputBegin + wrappedInputLength};
-    AnyScriptOutput wrappedScriptOutput(wrappedOutputScript, false, inputView.witnessActivated);
+    AnyScriptOutput wrappedScriptOutput(wrappedOutputScript, false, inputView.witnessActivated, false);
     return std::make_pair(wrappedScriptOutput, std::make_unique<AnyScriptInput>(inputView, p2shScriptView, tx, AnySpendData{wrappedScriptOutput}));
 }
 
@@ -135,7 +135,7 @@ std::pair<AnyScriptOutput, std::unique_ptr<AnyScriptInput>> p2shWitnessGenerate(
     auto &witnessScriptItem = inputView.witnessStack.back();
     auto outputBegin = reinterpret_cast<const unsigned char *>(witnessScriptItem.itemBegin);
     blocksci::CScriptView witnessView(outputBegin, outputBegin + witnessScriptItem.length);
-    AnyScriptOutput wrappedScriptOutput(witnessView, false, inputView.witnessActivated);
+    AnyScriptOutput wrappedScriptOutput(witnessView, false, inputView.witnessActivated, false);
     return std::make_pair(wrappedScriptOutput, std::make_unique<AnyScriptInput>(inputView, scriptView, tx, AnySpendData{wrappedScriptOutput}));
 }
 

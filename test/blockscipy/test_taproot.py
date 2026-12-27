@@ -1,0 +1,64 @@
+"""Taproot round trips, including reuse across incremental parser runs."""
+import json
+from pathlib import Path
+import subprocess
+
+import blocksci
+import pytest
+
+
+FIXTURE = Path(__file__).resolve().parents[1] / "files/taproot/btc"
+pytestmark = pytest.mark.btc
+
+
+@pytest.fixture(scope="module")
+def taproot_chain(tmp_path_factory):
+    dest = tmp_path_factory.mktemp("taproot")
+    config = dest / "config.json"
+    parser = ["blocksci_parser", str(config)]
+    generate = parser + [
+        "generate-config", "bitcoin_regtest", str(dest), "--disk", str(FIXTURE / "regtest")
+    ]
+    # First index the funding tx, then spend the outputs and reuse the keys.
+    for options in (["--max-block", "103"], []):
+        subprocess.run(generate + options, check=True, capture_output=True)
+        subprocess.run(parser + ["update"], check=True, capture_output=True)
+    return blocksci.Blockchain(str(config)), json.loads((FIXTURE / "output.json").read_text())
+
+
+def test_taproot_lookup_and_reuse(taproot_chain):
+    chain, data = taproot_chain
+    funding = chain.tx_with_hash(data["fund"])
+    spend = chain.tx_with_hash(data["taproot"])
+    address = spend.outputs[0].address
+    assert isinstance(address, blocksci.TaprootAddress)
+    assert address.type == blocksci.address_type.witness_taproot
+    assert address.type in blocksci.address_type.types
+    assert address.witness_version == 1
+    assert address.address_string == data["address"]
+    assert str(address) == "TaprootAddress({})".format(data["address"])
+    assert chain.address_from_string(data["address"]) == address
+    assert chain.addresses_with_prefix(data["address"][:20]) == [address]
+    assert address.witness_script.startswith("1 ")
+    assert len(address.witness_script.split()[1]) == 64
+    wrong_last = "q" if data["address"][-1] != "q" else "p"
+    assert chain.address_from_string(data["address"][:-1] + wrong_last) is None
+    assert any(out.address == address for out in funding.outputs)
+    assert len(address.outputs.to_list()) == 2
+    assert len(address.inputs.to_list()) == 1
+    assert len(address.witness_stack) == 1
+    assert len(address.witness_stack[0]) == 64
+    assert all(isinstance(item.address, blocksci.TaprootAddress) for item in spend.inputs)
+    assert spend.is_wasabi2_coinjoin_with_input_count(5)
+
+
+@pytest.mark.parametrize("name, version", [("v2", 2), ("anchor", 1)])
+def test_unknown_witness_remains_eligible_for_wasabi2(taproot_chain, name, version):
+    chain, data = taproot_chain
+    spend = chain.tx_with_hash(data[name])
+    address = spend.outputs[0].address
+    assert isinstance(address, blocksci.WitnessUnknownAddress)
+    assert address.type == blocksci.address_type.witness_unknown
+    assert address.witness_version == version
+    assert address.address_string != data["address"]
+    assert spend.is_wasabi2_coinjoin_with_input_count(5)

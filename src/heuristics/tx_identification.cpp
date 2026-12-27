@@ -772,6 +772,7 @@ namespace blocksci {
             auto inputLimit = blockHeight < blocksci::CoinjoinUtils::FirstPostZkSNACKsBlock ? 50 : 20;
             for (const auto &input : tx.inputs()) {
                 if (input.getType() != AddressType::Enum::WITNESS_PUBKEYHASH &&
+                    input.getType() != AddressType::Enum::WITNESS_TAPROOT &&
                     input.getType() != AddressType::Enum::WITNESS_UNKNOWN) {
                     if (debug) {
                         std::cout << "Input type: " << input.getType() << std::endl;
@@ -781,6 +782,7 @@ namespace blocksci {
             }
             for (const auto &output : tx.outputs()) {
                 if (output.getType() != AddressType::Enum::WITNESS_PUBKEYHASH &&
+                    output.getType() != AddressType::Enum::WITNESS_TAPROOT &&
                     output.getType() != AddressType::Enum::WITNESS_UNKNOWN) {
                     if (debug) {
                         std::cout << "Output type: " << output.getType() << std::endl;
@@ -1052,7 +1054,7 @@ namespace blocksci {
         // Helper function to check if a script type is segwit
         bool isSegwitType(AddressType::Enum type) {
             return type == AddressType::Enum::WITNESS_PUBKEYHASH || type == AddressType::Enum::WITNESS_SCRIPTHASH ||
-                   type == AddressType::Enum::WITNESS_UNKNOWN;  // includes P2TR
+                   type == AddressType::Enum::WITNESS_TAPROOT || type == AddressType::Enum::WITNESS_UNKNOWN;
         }
 
         // Helper function to check if a script type is standard spend type
@@ -1060,7 +1062,7 @@ namespace blocksci {
             return type == AddressType::Enum::PUBKEY || type == AddressType::Enum::PUBKEYHASH ||
                    type == AddressType::Enum::SCRIPTHASH || type == AddressType::Enum::WITNESS_PUBKEYHASH ||
                    type == AddressType::Enum::WITNESS_SCRIPTHASH || type == AddressType::Enum::WITNESS_UNKNOWN ||
-                   type == AddressType::Enum::MULTISIG;
+                   type == AddressType::Enum::WITNESS_TAPROOT || type == AddressType::Enum::MULTISIG;
         }
 
         bool isJoinMarketCoinJoin(const Transaction &tx) {
