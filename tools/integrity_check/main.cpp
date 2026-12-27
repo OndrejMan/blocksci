@@ -253,16 +253,15 @@ uint256 compute_scriptdata_hash<DedupAddressType::Enum::NONSTANDARD>(const DataA
 }
 
 /**
-Compute a checksum over unknown witness data.
+Compute a checksum over witness programs and their first spending inputs.
 */
-template<>
-uint256 compute_scriptdata_hash<DedupAddressType::Enum::WITNESS_UNKNOWN>(const DataAccess &access) {
+template<DedupAddressType::Enum dedupType>
+uint256 compute_witness_hash(const DataAccess &access) {
     uint256 hash;
     SHA256_CTX sha256;
     SHA256_Init(&sha256);
 
     auto scripts = &access.getScripts();
-    constexpr DedupAddressType::Enum dedupType = DedupAddressType::WITNESS_UNKNOWN;
     auto scriptCount = scripts->scriptCount(dedupType);
 
     for(uint32_t i = 1; i <= scriptCount; ++i) {
@@ -436,7 +435,7 @@ int main(int argc, char * argv[]) {
     auto nulldata_hash = compute_scriptdata_hash<DedupAddressType::NULL_DATA>(dataAccess);
     std::cout << nulldata_hash.GetHex() <<  " (NULL_DATA)" << std::endl;
 
-    auto witnessunknown_hash = compute_scriptdata_hash<DedupAddressType::WITNESS_UNKNOWN>(dataAccess);
+    auto witnessunknown_hash = compute_witness_hash<DedupAddressType::WITNESS_UNKNOWN>(dataAccess);
     std::cout << witnessunknown_hash.GetHex() <<  " (WITNESS_UNKNOWN)" << std::endl;
 
     auto nonstandard_hash = compute_scriptdata_hash<DedupAddressType::NONSTANDARD>(dataAccess);
