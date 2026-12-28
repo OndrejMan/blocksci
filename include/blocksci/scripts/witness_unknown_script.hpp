@@ -56,6 +56,18 @@ namespace blocksci {
         std::string toString() const;
         std::string toPrettyString() const;
     };
+
+    template <>
+    class BLOCKSCI_EXPORT ScriptAddress<AddressType::WITNESS_TAPROOT> : public WitnessProgramBase {
+    public:
+        constexpr static AddressType::Enum addressType = AddressType::WITNESS_TAPROOT;
+        ScriptAddress() = default;
+        ScriptAddress(uint32_t num, const Record &data, DataAccess &access)
+            : WitnessProgramBase(num, addressType, data, access) {}
+        ScriptAddress(uint32_t addressNum, DataAccess &access);
+        std::string toString() const;
+        std::string toPrettyString() const { return toString(); }
+    };
 } // namespace blocksci
 
 namespace std {
@@ -66,6 +78,7 @@ namespace std {
             return seed;
         }
     };
+    template<> struct BLOCKSCI_EXPORT hash<blocksci::script::Taproot> : hash<blocksci::ScriptBase> {};
 } // namespace std
 
 #endif /* witness_unkown_script_hpp */

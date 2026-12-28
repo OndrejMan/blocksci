@@ -25,6 +25,13 @@ namespace blocksci {
 
     ScriptAddress<AddressType::WITNESS_UNKNOWN>::ScriptAddress(uint32_t addressNum_, DataAccess &access_) : ScriptAddress(addressNum_, access_.getScripts().getScriptData<dedupType(addressType)>(addressNum_), access_) {}
     
+    ScriptAddress<AddressType::WITNESS_TAPROOT>::ScriptAddress(uint32_t num, DataAccess &access)
+        : ScriptAddress(num, access.getScripts().getScriptData<dedupType(addressType)>(num), access) {}
+
+    std::string ScriptAddress<AddressType::WITNESS_TAPROOT>::toString() const {
+        return "TaprootAddress(" + addressString() + ")";
+    }
+
     uint8_t WitnessProgramBase::witnessVersion() const {
         return getData()->witnessVersion;
     }
@@ -54,6 +61,9 @@ namespace blocksci {
     }
     
     std::string WitnessProgramBase::getWitnessScriptString() const {
+        if (getType() == AddressType::WITNESS_TAPROOT) {
+            return "1 " + HexStr(getWitnessScript());
+        }
         return ScriptToAsmStr(getWitnessScript());
     }
 

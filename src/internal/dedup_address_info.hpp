@@ -78,6 +78,16 @@ namespace blocksci {
         static inline constexpr AddressType::Enum reprType = AddressType::WITNESS_UNKNOWN;
     };
     
+    template <>
+    struct DedupAddressInfo<DedupAddressType::WITNESS_TAPROOT> {
+        static inline constexpr char name[] = "witness_taproot";
+        static inline constexpr bool equived = false;
+        static inline constexpr bool spendable = true;
+        static inline constexpr bool indexed = true;
+        static inline constexpr std::array<AddressType::Enum, 1> equivTypes = {{AddressType::WITNESS_TAPROOT}};
+        static inline constexpr AddressType::Enum reprType = AddressType::WITNESS_TAPROOT;
+    };
+
     template<DedupAddressType::Enum type>
     struct SpendableFunctor {
         static constexpr bool f() {

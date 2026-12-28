@@ -318,6 +318,7 @@ namespace blocksci {
             case DedupAddressType::NONSTANDARD: {
                 break;
             }
+            case DedupAddressType::WITNESS_TAPROOT:
             case DedupAddressType::WITNESS_UNKNOWN: {
                 break;
             }

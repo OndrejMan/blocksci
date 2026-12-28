@@ -121,3 +121,8 @@ void AddressWriter::serializeInputImp(const ScriptInput<AddressType::WITNESS_UNK
                                       ScriptFile<DedupAddressType::WITNESS_UNKNOWN> &file) {
     writeWitnessInput(input, file);
 }
+
+void AddressWriter::serializeInputImp(const ScriptInput<AddressType::WITNESS_TAPROOT> &input,
+                                      ScriptFile<DedupAddressType::WITNESS_TAPROOT> &file) {
+    writeWitnessInput(input, file);
+}

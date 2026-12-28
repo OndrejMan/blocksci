@@ -200,6 +200,14 @@ struct ScriptOutputData<blocksci::AddressType::Enum::WITNESS_UNKNOWN> : public S
     blocksci::ArbitraryLengthData<blocksci::WitnessScriptData> getData(uint32_t txNum, bool topLevel) const;
 };
 
+template <>
+struct ScriptOutputData<blocksci::AddressType::WITNESS_TAPROOT> : public ScriptOutputDataBase {
+    blocksci::uint256 program;
+
+    explicit ScriptOutputData(blocksci::uint256 program_) : program(program_) {}
+    blocksci::ArbitraryLengthData<blocksci::WitnessScriptData> getData(uint32_t txNum, bool topLevel) const;
+};
+
 using ScriptOutputType = blocksci::to_variadic_t<blocksci::to_address_tuple_t<ScriptOutput>, mpark::variant>;
 
 class AnyScriptOutput {

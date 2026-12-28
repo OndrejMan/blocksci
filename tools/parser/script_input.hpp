@@ -104,6 +104,12 @@ struct ScriptInputData<blocksci::AddressType::WITNESS_UNKNOWN> : public WitnessP
                     const SpendData<blocksci::AddressType::WITNESS_UNKNOWN> &) : WitnessProgramInput(input) {}
 };
 
+template<>
+struct ScriptInputData<blocksci::AddressType::WITNESS_TAPROOT> : public WitnessProgramInput {
+    ScriptInputData(const InputView &input, const blocksci::CScriptView &, const RawTransaction &,
+                    const SpendData<blocksci::AddressType::WITNESS_TAPROOT> &) : WitnessProgramInput(input) {}
+};
+
 class AnyScriptInput;
 
 template<>

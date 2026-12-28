@@ -343,6 +343,11 @@ static ArbitraryLengthData<WitnessScriptData> makeWitnessOutputData(
     return data;
 }
 
+blocksci::ArbitraryLengthData<blocksci::WitnessScriptData>
+ScriptOutputData<blocksci::AddressType::WITNESS_TAPROOT>::getData(uint32_t txNum, bool topLevel) const {
+    return makeWitnessOutputData(AddressType::WITNESS_TAPROOT, txNum, topLevel, 1, program);
+}
+
 ScriptOutputData<blocksci::AddressType::Enum::WITNESS_UNKNOWN>::ScriptOutputData(uint8_t witnessVersion_, const ranges::subrange<const unsigned char *> &witnessData_) : witnessVersion(witnessVersion_) {
     witnessData.assign(witnessData_.begin(), witnessData_.end());
 }

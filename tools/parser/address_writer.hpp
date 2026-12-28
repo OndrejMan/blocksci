@@ -48,6 +48,7 @@ class AddressWriter {
     void serializeInputImp(const ScriptInput<blocksci::AddressType::WITNESS_SCRIPTHASH> &input, ScriptFile<blocksci::DedupAddressType::SCRIPTHASH> &file);
     void serializeInputImp(const ScriptInput<blocksci::AddressType::NONSTANDARD> &input, ScriptFile<blocksci::DedupAddressType::NONSTANDARD> &file);
     void serializeInputImp(const ScriptInput<blocksci::AddressType::WITNESS_UNKNOWN> &input, ScriptFile<blocksci::DedupAddressType::WITNESS_UNKNOWN> &file);
+    void serializeInputImp(const ScriptInput<blocksci::AddressType::WITNESS_TAPROOT> &input, ScriptFile<blocksci::DedupAddressType::WITNESS_TAPROOT> &file);
 
     template<blocksci::AddressType::Enum type>
     void serializeOutputImp(const ScriptOutput<type> &output, ScriptFile<dedupType(type)> &file, bool topLevel) {
