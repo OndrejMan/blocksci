@@ -61,10 +61,8 @@ namespace blocksci {
     }
     
     std::string WitnessProgramBase::getWitnessScriptString() const {
-        if (getType() == AddressType::WITNESS_TAPROOT) {
-            return "1 " + HexStr(getWitnessScript());
-        }
-        return ScriptToAsmStr(getWitnessScript());
+        // The pushed program is opaque data.
+        return std::to_string(witnessVersion()) + " " + HexStr(getWitnessScript());
     }
 
     std::string WitnessProgramBase::addressString() const {

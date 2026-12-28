@@ -69,4 +69,6 @@ def test_unknown_witness_remains_eligible_for_wasabi2(taproot_chain, name, versi
     assert address.type == blocksci.address_type.witness_unknown
     assert address.witness_version == version
     assert address.address_string != data["address"]
+    program = chain.tx_with_hash(data["taproot"]).outputs[0].address.witness_script.split()[1]
+    assert address.witness_script == ("2 " + program if name == "v2" else "1 4e73")
     assert spend.is_wasabi2_coinjoin_with_input_count(5)
