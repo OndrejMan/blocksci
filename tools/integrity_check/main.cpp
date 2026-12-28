@@ -267,6 +267,9 @@ uint256 compute_witness_hash(const DataAccess &access) {
     for(uint32_t i = 1; i <= scriptCount; ++i) {
         auto data = scripts->getScriptData<dedupType>(i);
         auto script_data = std::get<0>(data);
+        SHA256_Update(&sha256, &script_data->txFirstSeen, sizeof(script_data->txFirstSeen));
+        SHA256_Update(&sha256, &script_data->txFirstSpent, sizeof(script_data->txFirstSpent));
+        SHA256_Update(&sha256, &script_data->typesSeen, sizeof(script_data->typesSeen));
         SHA256_Update(&sha256, &script_data->witnessVersion, sizeof(script_data->witnessVersion));
         SHA256_Update(&sha256, &script_data->scriptData, sizeof(script_data->scriptData) + script_data->scriptData.extraSize());
         auto spend_script_data = std::get<1>(data);
