@@ -104,3 +104,35 @@ def test_v5_config_requires_reparse(tmp_path):
     config.write_text(json.dumps({"version": 5}))
     with pytest.raises(RuntimeError, match="fresh data directory"):
         blocksci.Blockchain(str(config))
+
+
+@pytest.mark.btc
+def test_index_version_is_checked_independently_of_config_name(disk_parser):
+    import blocksci
+
+    update, blocks, index = disk_parser
+    shutil.copyfile(REGTEST_BLOCKS, blocks / "blk00000.dat")
+    subprocess.run(update, check=True, capture_output=True)
+    marker = index.parent / "index.version"
+    assert json.loads(Path(update[1]).read_text())["version"] == 6
+    assert marker.read_text().strip() == "6"
+    renamed = Path(update[1]).with_name("other.json")
+    generate = [update[0], str(renamed), "generate-config", "bitcoin_regtest",
+                str(index.parent), "--disk", str(blocks.parent)]
+    for version in (None, "5", "6 junk"):
+        if version is None:
+            marker.unlink()
+        else:
+            marker.write_text(version)
+        for command in (generate, update):
+            failed = subprocess.run(command, capture_output=True, text=True)
+            assert failed.returncode == 1
+            assert "fresh data directory" in failed.stderr
+        assert not renamed.exists()
+        assert not (index.parent / "blocksci_parser.pid").exists()
+        with pytest.raises(RuntimeError, match="fresh data directory"):
+            blocksci.Blockchain(update[1])
+
+    marker.write_text("6\n")
+    subprocess.run(generate, check=True, capture_output=True)
+    subprocess.run([update[0], str(renamed), "update"], check=True, capture_output=True)

@@ -509,11 +509,15 @@ int main(int argc, char * argv[]) try {
             };
             
             if (configFilePath.exists() && (dataDirectoryPath / "chain" / "block.dat").exists()) {
-                // Regenerating a config must not silently relabel an old index.
                 blocksci::checkVersion(blocksci::loadConfig(configFilePath.str()));
             }
+            blocksci::prepareDataDirectory(dataDirectoryPath);
             std::ofstream rawConf(configFilePath.str());
             rawConf << std::setw(4) << jsonConf;
+            rawConf.close();
+            if (!rawConf) {
+                throw std::runtime_error("Cannot write BlockSci config to " + configFilePath.str());
+            }
             
             break;
         }

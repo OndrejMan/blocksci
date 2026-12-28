@@ -24,6 +24,7 @@ namespace blocksci {
     
     nlohmann::json loadConfig(const std::string &configFilePath);
     void checkVersion(const nlohmann::json &jsonConf);
+    void prepareDataDirectory(const filesystem::path &directory);
 
     /** Loads and holds blockchain configuration files, needed to load blockchains */
     struct DataConfiguration {

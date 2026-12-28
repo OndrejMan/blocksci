@@ -11,10 +11,46 @@
 #include <nlohmann/json.hpp>
 
 #include <fstream>
+#include <stdexcept>
 
 using json = nlohmann::json;
 
 namespace blocksci {
+    namespace {
+        constexpr auto incompatibleVersion = "Incompatible BlockSci data version. Generate a new config and reparse into a fresh data directory.";
+
+        filesystem::path versionFile(const filesystem::path &directory) {
+            return directory / "index.version";
+        }
+
+        void checkDataDirectory(const filesystem::path &directory) {
+            std::ifstream input(versionFile(directory).str());
+            std::string version, extra;
+            if (!(input >> version) || version != std::to_string(dataVersion) || input >> extra) {
+                throw std::runtime_error(incompatibleVersion);
+            }
+        }
+    }
+
+    void prepareDataDirectory(const filesystem::path &directory) {
+        auto marker = versionFile(directory);
+        if (marker.exists()) {
+            checkDataDirectory(directory);
+            return;
+        }
+        // A new config may point at an existing index with a different config name.
+        for (auto name : {"chain", "scripts", "parser", "hashIndex", "addressesDb", "mempool"}) {
+            if ((directory / name).exists()) {
+                throw std::runtime_error(incompatibleVersion);
+            }
+        }
+        std::ofstream output(marker.str());
+        output << dataVersion << '\n';
+        output.close();
+        if (!output) {
+            throw std::runtime_error("Cannot write BlockSci index version to " + marker.str());
+        }
+    }
     
     DataConfiguration loadBlockchainConfig(const std::string &configPath, bool errorOnReorg, BlockHeight blocksIgnored) {
         auto jsonConf = loadConfig(configPath);
@@ -49,12 +85,12 @@ namespace blocksci {
     void checkVersion(const json &jsonConf) {
         uint64_t versionNum = jsonConf.at("version");
         if (versionNum != dataVersion) {
-            throw std::runtime_error("Incompatible BlockSci data version. Generate a new config and reparse into a fresh data directory.");
+            throw std::runtime_error(incompatibleVersion);
         }
     }
     
     DataConfiguration::DataConfiguration(const std::string &configPath_, ChainConfiguration &chainConfig_, bool errorOnReorg_, BlockHeight blocksIgnored_) : configPath(configPath_), errorOnReorg(errorOnReorg_), blocksIgnored(blocksIgnored_), chainConfig(chainConfig_) {
-        createDirectory(chainConfig.dataDirectory);
+        checkDataDirectory(chainConfig.dataDirectory);
         createDirectory(scriptsDirectory());
         createDirectory(chainDirectory());
         createDirectory(mempoolDirectory());
