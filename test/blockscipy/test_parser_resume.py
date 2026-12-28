@@ -63,6 +63,7 @@ def test_resume_cursor_survives_an_empty_preallocated_tail(disk_parser):
     failed = subprocess.run(update, capture_output=True, text=True)
     assert failed.returncode != 0
     assert "resume block file is missing" in failed.stdout + failed.stderr
+    assert not (index.parent / "blocksci_parser.pid").exists()
 
 
 @pytest.mark.btc

@@ -160,8 +160,7 @@ std::vector<blocksci::RawBlock> updateChain(const ParserConfiguration<ParserTag>
         }
 
         if(static_cast<blocksci::BlockHeight>(oldChain.blockCount()) != splitPoint) {
-            std::cout << "Previously parsed chain is on a different fork than the longest chain. You may need to reparse. Aborting." << std::endl;
-            exit(1);
+            throw std::runtime_error("Previously parsed chain is on a different fork than the longest chain. You may need to reparse. Aborting.");
         }
         
         std::cout << "Starting with chain of " << oldChain.blockCount() << " blocks" << std::endl;
@@ -309,7 +308,7 @@ void updateChain(const filesystem::path &configFilePath, bool fullParse) {
     }
 }
 
-int main(int argc, char * argv[]) {
+int main(int argc, char * argv[]) try {
     
     //    blocksci_parser
     //    --config /hkalodner/bitcointest.json
@@ -511,12 +510,7 @@ int main(int argc, char * argv[]) {
             
             if (configFilePath.exists() && (dataDirectoryPath / "chain" / "block.dat").exists()) {
                 // Regenerating a config must not silently relabel an old index.
-                try {
-                    blocksci::checkVersion(blocksci::loadConfig(configFilePath.str()));
-                } catch (const std::exception &error) {
-                    std::cerr << error.what() << '\n';
-                    return 1;
-                }
+                blocksci::checkVersion(blocksci::loadConfig(configFilePath.str()));
             }
             std::ofstream rawConf(configFilePath.str());
             rawConf << std::setw(4) << jsonConf;
@@ -538,6 +532,10 @@ int main(int argc, char * argv[]) {
                 updateChain(configFilePath, selected == mode::update);
             } catch (const BlockFileReadError &error) {
                 std::cerr << "Failed to read block file " << error.what() << '\n';
+                unlockDataDirectory(config);
+                return 1;
+            } catch (const std::exception &error) {
+                std::cerr << error.what() << '\n';
                 unlockDataDirectory(config);
                 return 1;
             }
@@ -609,4 +607,7 @@ int main(int argc, char * argv[]) {
     }
     
     return 0;
+} catch (const std::exception &error) {
+    std::cerr << error.what() << '\n';
+    return 1;
 }
