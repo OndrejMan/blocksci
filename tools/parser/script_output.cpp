@@ -331,16 +331,22 @@ blocksci::ArbitraryLengthData<blocksci::RawData> ScriptOutputData<blocksci::Addr
     return data;
 }
 
-// MARK: WITNESS_UNKNOWN
+// MARK: Witness programs
+
+template <typename Program>
+static ArbitraryLengthData<WitnessScriptData> makeWitnessOutputData(
+    AddressType::Enum type, uint32_t txNum, bool topLevel, uint8_t witnessVersion, const Program &program) {
+    WitnessScriptData header(txNum, witnessVersion, static_cast<uint32_t>(program.size()));
+    header.saw(type, topLevel);
+    ArbitraryLengthData<WitnessScriptData> data(header);
+    data.add(program.begin(), program.end());
+    return data;
+}
 
 ScriptOutputData<blocksci::AddressType::Enum::WITNESS_UNKNOWN>::ScriptOutputData(uint8_t witnessVersion_, const ranges::subrange<const unsigned char *> &witnessData_) : witnessVersion(witnessVersion_) {
     witnessData.assign(witnessData_.begin(), witnessData_.end());
 }
 
 blocksci::ArbitraryLengthData<blocksci::WitnessScriptData> ScriptOutputData<blocksci::AddressType::Enum::WITNESS_UNKNOWN>::getData(uint32_t txNum, bool topLevel) const {
-    blocksci::WitnessScriptData scriptData(txNum, witnessVersion, static_cast<uint32_t>(witnessData.size()));
-    scriptData.saw(blocksci::AddressType::Enum::WITNESS_UNKNOWN, topLevel);
-    blocksci::ArbitraryLengthData<blocksci::WitnessScriptData> data(scriptData);
-    data.add(witnessData.begin(), witnessData.end());
-    return data;
+    return makeWitnessOutputData(AddressType::WITNESS_UNKNOWN, txNum, topLevel, witnessVersion, witnessData);
 }

@@ -56,15 +56,6 @@ void AddressWriter::serializeOutputImp(const ScriptOutput<AddressType::WITNESS_S
     data->saw(AddressType::WITNESS_SCRIPTHASH, topLevel);
 }
 
-void AddressWriter::serializeOutputImp(const ScriptOutput<AddressType::NONSTANDARD> &output, ScriptFile<blocksci::DedupAddressType::NONSTANDARD> &file, bool topLevel) {
-    auto data = file[output.scriptNum - 1];
-    std::get<0>(data)->saw(AddressType::NONSTANDARD, topLevel);
-}
-void AddressWriter::serializeOutputImp(const ScriptOutput<AddressType::WITNESS_UNKNOWN> &output, ScriptFile<blocksci::DedupAddressType::WITNESS_UNKNOWN> &file, bool topLevel) {
-    auto data = file[output.scriptNum - 1];
-    std::get<0>(data)->saw(AddressType::WITNESS_UNKNOWN, topLevel);
-}
-
 void AddressWriter::serializeInputImp(const ScriptInput<AddressType::PUBKEYHASH> &input, ScriptFile<DedupAddressType::PUBKEY> &file) {
     auto data = file[input.scriptNum - 1];
     if (!data->hasPubkey) {
