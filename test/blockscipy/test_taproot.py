@@ -60,6 +60,21 @@ def test_taproot_address_ranges(taproot_chain):
     assert data["address"] in spent.address_string
 
 
+def test_taproot_witness_bytes_match_the_block(taproot_chain):
+    chain, data = taproot_chain
+    raw = (FIXTURE / "regtest/blocks/blk00000.dat").read_bytes()
+    signatures = []
+    for name in ("taproot", "v2", "anchor"):
+        tx = chain.tx_with_hash(data[name])
+        stacks = [item.address.witness_stack for item in tx.inputs]
+        assert len(stacks) == 5
+        assert all(len(stack) == 1 and len(stack[0]) == 64 for stack in stacks)
+        # Each input in these key-path spends has one 64-byte item on the wire.
+        assert b"".join(b"\x01\x40" + stack[0] for stack in stacks) in raw
+        signatures.extend(stack[0] for stack in stacks)
+    assert any(b"\xfe" in signature for signature in signatures)
+
+
 @pytest.mark.parametrize("name, version", [("v2", 2), ("anchor", 1)])
 def test_unknown_witness_remains_eligible_for_wasabi2(taproot_chain, name, version):
     chain, data = taproot_chain
