@@ -151,8 +151,7 @@ void ScriptInputData<blocksci::AddressType::Enum::WITNESS_SCRIPTHASH>::process(A
 }
 
 WitnessProgramInput::WitnessProgramInput(const InputView &inputView) {
-    for (size_t i = 0; i < inputView.witnessStack.size(); i++) {
-        auto &stackItem = inputView.witnessStack[i];
+    for (const auto &stackItem : inputView.witnessStack) {
         auto itemBegin = reinterpret_cast<const unsigned char *>(stackItem.itemBegin);
         script << std::vector<unsigned char>{itemBegin, itemBegin + stackItem.length};
         script << 0xfe;
