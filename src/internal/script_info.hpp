@@ -55,8 +55,8 @@ namespace blocksci {
     
     template <>
     struct BLOCKSCI_EXPORT ScriptInfo<DedupAddressType::WITNESS_UNKNOWN> {
-        using outputType = WitnessUnknownScriptData;
-        using storage = Indexed<WitnessUnknownScriptData,WitnessUnknownSpendScriptData>;
+        using outputType = WitnessScriptData;
+        using storage = Indexed<WitnessScriptData,WitnessUnknownSpendScriptData>;
     };
 } // namespace blocksci
 

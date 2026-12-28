@@ -197,7 +197,7 @@ struct ScriptOutputData<blocksci::AddressType::Enum::WITNESS_UNKNOWN> : public S
     ScriptOutputData() {}
     ScriptOutputData(uint8_t witnessVersion, const ranges::subrange<const unsigned char *> &witnessData);
     
-    blocksci::ArbitraryLengthData<blocksci::WitnessUnknownScriptData> getData(uint32_t txNum, bool topLevel) const;
+    blocksci::ArbitraryLengthData<blocksci::WitnessScriptData> getData(uint32_t txNum, bool topLevel) const;
 };
 
 using ScriptOutputType = blocksci::to_variadic_t<blocksci::to_address_tuple_t<ScriptOutput>, mpark::variant>;

@@ -22,7 +22,7 @@ namespace blocksci {
     struct RawData;
     struct NonstandardScriptData;
     struct NonstandardSpendScriptData;
-    struct WitnessUnknownScriptData;
+    struct WitnessScriptData;
     struct WitnessUnknownSpendScriptData;
 
     struct RawAddress;

@@ -337,10 +337,10 @@ ScriptOutputData<blocksci::AddressType::Enum::WITNESS_UNKNOWN>::ScriptOutputData
     witnessData.assign(witnessData_.begin(), witnessData_.end());
 }
 
-blocksci::ArbitraryLengthData<blocksci::WitnessUnknownScriptData> ScriptOutputData<blocksci::AddressType::Enum::WITNESS_UNKNOWN>::getData(uint32_t txNum, bool topLevel) const {
-    blocksci::WitnessUnknownScriptData scriptData(txNum, witnessVersion, static_cast<uint32_t>(witnessData.size()));
+blocksci::ArbitraryLengthData<blocksci::WitnessScriptData> ScriptOutputData<blocksci::AddressType::Enum::WITNESS_UNKNOWN>::getData(uint32_t txNum, bool topLevel) const {
+    blocksci::WitnessScriptData scriptData(txNum, witnessVersion, static_cast<uint32_t>(witnessData.size()));
     scriptData.saw(blocksci::AddressType::Enum::WITNESS_UNKNOWN, topLevel);
-    blocksci::ArbitraryLengthData<blocksci::WitnessUnknownScriptData> data(scriptData);
+    blocksci::ArbitraryLengthData<blocksci::WitnessScriptData> data(scriptData);
     data.add(witnessData.begin(), witnessData.end());
     return data;
 }

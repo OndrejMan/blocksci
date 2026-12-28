@@ -23,12 +23,12 @@ namespace blocksci {
     class BLOCKSCI_EXPORT WitnessProgramBase : public ScriptBase {
         const WitnessUnknownSpendScriptData *rawInputData;
         
-        const WitnessUnknownScriptData *getData() const {
-            return reinterpret_cast<const WitnessUnknownScriptData *>(ScriptBase::getData());
+        const WitnessScriptData *getData() const {
+            return reinterpret_cast<const WitnessScriptData *>(ScriptBase::getData());
         }
         
     protected:
-        using Record = std::tuple<const WitnessUnknownScriptData *, const WitnessUnknownSpendScriptData *>;
+        using Record = std::tuple<const WitnessScriptData *, const WitnessUnknownSpendScriptData *>;
         WitnessProgramBase() = default;
         WitnessProgramBase(uint32_t num, AddressType::Enum type, const Record &data, DataAccess &access)
             : ScriptBase(num, type, access, std::get<0>(data)), rawInputData(std::get<1>(data)) {}
