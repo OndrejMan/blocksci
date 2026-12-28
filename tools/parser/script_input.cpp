@@ -151,9 +151,10 @@ void ScriptInputData<blocksci::AddressType::Enum::WITNESS_SCRIPTHASH>::process(A
 }
 
 WitnessProgramInput::WitnessProgramInput(const InputView &inputView) {
+    // Each data push already encodes its length. A delimiter could also
+    // occur inside a Taproot signature or script.
     for (const auto &stackItem : inputView.witnessStack) {
         auto itemBegin = reinterpret_cast<const unsigned char *>(stackItem.itemBegin);
         script << std::vector<unsigned char>{itemBegin, itemBegin + stackItem.length};
-        script << 0xfe;
     }
 }

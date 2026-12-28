@@ -94,3 +94,12 @@ def test_failed_block_file_read_preserves_index_and_cursor(disk_parser):
     retry = subprocess.run(update, check=True, capture_output=True, text=True, timeout=30)
     assert "Adding 2 blocks" in retry.stdout
     assert json.loads(cursor.read_text())["file_number"] == 2
+
+
+@pytest.mark.btc
+def test_v5_config_requires_reparse(tmp_path):
+    import blocksci
+    config = tmp_path / "config.json"
+    config.write_text(json.dumps({"version": 5}))
+    with pytest.raises(RuntimeError, match="fresh data directory"):
+        blocksci.Blockchain(str(config))

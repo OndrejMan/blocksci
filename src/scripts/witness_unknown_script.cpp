@@ -14,9 +14,11 @@
 #include <internal/script_access.hpp>
 #include <internal/script_view.hpp>
 
-#include <range/v3/view/split.hpp>
+#include <range/v3/experimental/view/shared.hpp>
 
 #include <sstream>
+#include <stdexcept>
+#include <utility>
 #include <vector>
 
 namespace blocksci {
@@ -32,7 +34,19 @@ namespace blocksci {
             return ranges::nullopt;
         }
 
-        return rawInputData->scriptData | ranges::views::split(0xfe);
+        const auto &data = rawInputData->scriptData;
+        const CScriptView script{data.begin(), data.end()};
+        std::vector<WitnessItem> stack;
+        auto cursor = script.begin();
+        while (cursor != script.end()) {
+            opcodetype opcode;
+            ranges::subrange<const unsigned char *> item;
+            if (!script.GetOp(cursor, opcode, item) || opcode > OP_PUSHDATA4) {
+                throw std::runtime_error("Invalid witness stack in script index");
+            }
+            stack.emplace_back(std::move(item));
+        }
+        return ranges::experimental::views::shared(std::move(stack));
     }
     
     CScriptView WitnessProgramBase::getWitnessScript() const {
