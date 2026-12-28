@@ -399,6 +399,15 @@ int main(int argc, char * argv[]) {
         return 0;
     }
 
+    // Validate the index before opening (and possibly truncating) a previous report.
+    ranges::optional<Blockchain> chain;
+    try {
+        chain.emplace(configLocation, endBlock);
+    } catch (const std::exception &error) {
+        std::cerr << error.what() << '\n';
+        return 1;
+    }
+
     // Write to file instead of stdout
     if(!outputFile.empty()) {
         out.open(outputFile);
@@ -406,12 +415,11 @@ int main(int argc, char * argv[]) {
         std::cout.rdbuf(out.rdbuf());
     }
 
-    Blockchain chain(configLocation, endBlock);
-
-    const DataAccess &dataAccess = chain.getAccess();
+    const DataAccess &dataAccess = chain->getAccess();
     const ChainAccess &chainAccess = dataAccess.getChain();
 
-    std::cout << "Chain contains " << chain.size() << " blocks, " << chain.getAccess().getChain().txCount() << " txes, " << chain.getAccess().getChain().inputCount() << " inputs, " << chain.getAccess().getChain().outputCount() << " outputs." << std::endl;
+    std::cout << "Chain contains " << chain->size() << " blocks, " << chainAccess.txCount() << " txes, "
+              << chainAccess.inputCount() << " inputs, " << chainAccess.outputCount() << " outputs." << std::endl;
 
     std::cout << std::endl << "Blocks:" << std::endl;
     auto block_hash = compute_block_hash(chainAccess);
