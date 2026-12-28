@@ -28,11 +28,11 @@ namespace blocksci {
     }
     
     ranges::optional<WitnessProgramBase::WitnessStack> WitnessProgramBase::getWitnessStack() const {
-        if (rawInputData != nullptr) {
-            return rawInputData->scriptData | ranges::views::split(0xfe);
-        } else {
+        if (!rawInputData) {
             return ranges::nullopt;
         }
+
+        return rawInputData->scriptData | ranges::views::split(0xfe);
     }
     
     CScriptView WitnessProgramBase::getWitnessScript() const {
