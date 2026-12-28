@@ -27,7 +27,7 @@ namespace blocksci {
         return getData()->witnessVersion;
     }
     
-    ranges::optional<ranges::any_view<ranges::any_view<unsigned char>>> WitnessProgramBase::getWitnessStack() const {
+    ranges::optional<WitnessProgramBase::WitnessStack> WitnessProgramBase::getWitnessStack() const {
         if (rawInputData != nullptr) {
             return rawInputData->scriptData | ranges::views::split(0xfe);
         } else {

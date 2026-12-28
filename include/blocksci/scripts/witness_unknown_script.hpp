@@ -15,6 +15,7 @@
 #include <blocksci/core/hash_combine.hpp>
 
 #include <range/v3/utility/optional.hpp>
+#include <range/v3/view/any_view.hpp>
 
 #include <string>
 
@@ -33,8 +34,11 @@ namespace blocksci {
             : ScriptBase(num, type, access, std::get<0>(data)), rawInputData(std::get<1>(data)) {}
 
     public:
+        using WitnessItem = ranges::any_view<unsigned char>;
+        using WitnessStack = ranges::any_view<WitnessItem>;
+
         CScriptView getWitnessScript() const;
-        ranges::optional<ranges::any_view<ranges::any_view<unsigned char>>> getWitnessStack() const;
+        ranges::optional<WitnessStack> getWitnessStack() const;
 
         std::string getWitnessScriptString() const;
         uint8_t witnessVersion() const;
