@@ -33,6 +33,14 @@ def test_regtest_config_disables_coinjoin_height_thresholds(linked_coinjoin_chai
 
 
 @pytest.mark.btc
+def test_wasabi2_threshold_change_block_is_read_only():
+    height = blocksci.heuristics.wasabi2_threshold_change_block
+    assert isinstance(height, int) and height > 0
+    with pytest.raises(AttributeError):
+        blocksci.heuristics.wasabi2_threshold_change_block = 0
+
+
+@pytest.mark.btc
 def test_joinmarket_explanation_agrees_with_bulk_filter(linked_coinjoin_chain):
     chain = linked_coinjoin_chain
     detected = txids(chain.filter_coinjoin_txes_raw(0, len(chain), "joinmarket"))

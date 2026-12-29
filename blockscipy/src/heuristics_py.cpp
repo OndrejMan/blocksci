@@ -104,6 +104,8 @@ void init_heuristics(py::module &m) {
         std::sort(sorted.begin(), sorted.end());
         return sorted;
     }, "Return the detector's standard Wasabi 2 output amounts in satoshis.");
+    cl.def_readonly_static("wasabi2_threshold_change_block", &CoinjoinUtils::FirstPostZkSNACKsBlock,
+                           "First block using the post-zkSNACKs Wasabi 2 detection thresholds.");
 
     cl.def_property_readonly_static(
           "is_peeling_chain",
