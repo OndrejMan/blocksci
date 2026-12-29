@@ -43,9 +43,19 @@ namespace blocksci {
             double threshold;
         };
 
+        // A specific input or output that violates a rule, in transaction order.
+        struct CoinJoinViolation {
+            const char *rule;
+            const char *side;
+            uint32_t index;
+            int64_t value;
+            int occurrences;
+        };
+
         struct CoinJoinExplanation {
             bool isCoinjoin;
             std::vector<CoinJoinRule> rules;
+            std::vector<CoinJoinViolation> violations;
         };
 
         CoinJoinExplanation BLOCKSCI_EXPORT explainWasabi2(

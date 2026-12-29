@@ -93,6 +93,19 @@ TEST(Wasabi2CoinJoinTest, ExplanationUsesActualTypesAndMinimum) {
     EXPECT_STREQ(minimumFailures.front().name, "input_count");
     EXPECT_EQ(minimumFailures.front().threshold, 50);
     EXPECT_EQ(minimumFailures.front().observed, participantCount);
+
+    for (const auto type : {AddressType::PUBKEYHASH, AddressType::SCRIPTHASH, AddressType::WITNESS_SCRIPTHASH}) {
+        SyntheticWasabi2JoinMarketOverlap bad;
+        bad.setOutput(3, type, wasabi2Denomination);
+        const auto rejected = heuristics::explainWasabi2(bad.transaction);
+        EXPECT_FALSE(rejected.isCoinjoin);
+        EXPECT_EQ(rejected.isCoinjoin, heuristics::isWasabi2CoinJoin(bad.transaction));
+        const auto failures = failedRules(rejected);
+        ASSERT_EQ(failures.size(), 1u);
+        EXPECT_STREQ(failures.front().name, "output_address_types");
+        ASSERT_EQ(rejected.violations.size(), 1u);
+        EXPECT_EQ(rejected.violations.front().index, 3u);
+    }
 }
 
 TEST(Wasabi2CoinJoinTest, ExplainsOrderingAndStrictDenominationShare) {

@@ -759,8 +759,10 @@ namespace blocksci {
             return _isWasabi1PostStaticCoordinator(tx);
         }
 
-        template <typename Range>
-        static bool checkWasabiAddressTypes(const Range &items, bool debug, const char *side) {
+        template <typename Range, bool Explain>
+        static auto checkWasabiAddressTypes(const Range &items, bool debug, const char *side, const char *rule,
+                                            DetectorChecks<Explain> checks) {
+            bool allowed = true;
             for (const auto &item : items) {
                 const auto type = item.getType();
                 if (type != AddressType::Enum::WITNESS_PUBKEYHASH &&
@@ -768,10 +770,14 @@ namespace blocksci {
                     if (debug) {
                         std::cout << side << " type: " << type << std::endl;
                     }
-                    return false;
+                    allowed = false;
+                    if constexpr (!Explain) {
+                        break;
+                    }
+                    checks.violation(rule, item);
                 }
             }
-            return true;
+            return checks.isTrue(rule, allowed);
         }
 
         template <bool Explain>
@@ -785,10 +791,11 @@ namespace blocksci {
             constexpr uint64_t postZkSnacksMinimumInputs = 20;
             const bool early = blockHeight < CoinjoinUtils::FirstPostZkSNACKsBlock;
             const auto inputLimit = inputCount.value_or(early ? zkSnacksMinimumInputs : postZkSnacksMinimumInputs);
-            if (!checkWasabiAddressTypes(tx.inputs(), debug, "Input")) {
+            if (checkWasabiAddressTypes(tx.inputs(), debug, "Input", rules::inputAddressTypes, checks).shouldStop()) {
                 return false;
             }
-            if (!checkWasabiAddressTypes(tx.outputs(), debug, "Output")) {
+            const auto outputs = tx.outputs();
+            if (checkWasabiAddressTypes(outputs, debug, "Output", rules::outputAddressTypes, checks).shouldStop()) {
                 return false;
             }
 
@@ -838,7 +845,7 @@ namespace blocksci {
 
             long long prev_output_value = -1;
             int count = 0;
-            for (const auto &output : tx.outputs()) {
+            for (const auto &output : outputs) {
                 if (prev_output_value != -1 && output.getValue() > prev_output_value) {
                     if (debug) {
                         std::cout << "Output value: " << output.getValue() << std::endl;

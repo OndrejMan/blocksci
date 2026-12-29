@@ -11,6 +11,8 @@ namespace blocksci {
             inline constexpr char inputCount[] = "input_count";
 
             inline constexpr char firstWasabi2Block[] = "first_wasabi2_block";
+            inline constexpr char inputAddressTypes[] = "input_address_types";
+            inline constexpr char outputAddressTypes[] = "output_address_types";
             inline constexpr char uniqueInputAddresses[] = "unique_input_addresses";
             inline constexpr char uniqueOutputAddresses[] = "unique_output_addresses";
             inline constexpr char wasabi2Denominations[] = "wasabi2_denominations";
@@ -46,12 +48,27 @@ namespace blocksci {
                 return true;
             }
 
+            template <typename Item>
+            void violation(const char *rule, const Item &item, int occurrences = 0) const {
+                if constexpr (Explain) {
+                    if constexpr (std::is_same_v<Item, Input>) {
+                        trace->violations.push_back({rule, "input", item.inputIndex(), item.getValue(), occurrences});
+                    } else {
+                        trace->violations.push_back({rule, "output", item.outputIndex(), item.getValue(), occurrences});
+                    }
+                }
+            }
+
             CheckResult atLeast(const char *name, double value, double minimum) const {
                 return check(name, value >= minimum, value, ">=", minimum);
             }
 
             CheckResult greaterThan(const char *name, double value, double limit) const {
                 return check(name, value > limit, value, ">", limit);
+            }
+
+            CheckResult isTrue(const char *name, bool condition) const {
+                return check(name, condition, condition, "==", true);
             }
         };
     }
