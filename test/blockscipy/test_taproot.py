@@ -93,6 +93,9 @@ def test_unknown_witness_remains_eligible_for_wasabi2(taproot_chain, name, versi
 def test_wasabi_explanation_uses_bulk_filter_parameters(taproot_chain, minimum):
     chain, data = taproot_chain
     hits = {str(tx.hash) for tx in chain.filter_coinjoin_txes_raw(0, len(chain), "wasabi2", minimum)}
+    amounts = blocksci.heuristics.wasabi2_denominations()
+    assert amounts == sorted(set(amounts))
+    assert 5_000_000 in amounts
     for name in ("taproot", "v2", "anchor"):
         tx = chain.tx_with_hash(data[name])
         decision = blocksci.heuristics.explain_wasabi2(tx, min_input_count=minimum)

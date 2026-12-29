@@ -5,7 +5,9 @@
 //  Created by Malte Möser on 10/3/17.
 //
 
+#include <algorithm>
 #include <blocksci/chain/blockchain.hpp>
+#include <blocksci/chain/coinjoin_utils.hpp>
 #include <blocksci/chain/transaction.hpp>
 #include <blocksci/cluster/coinjoin_clustering_heuristics.hpp>
 #include <blocksci/heuristics.hpp>
@@ -96,6 +98,12 @@ void init_heuristics(py::module &m) {
         return explanation("wasabi2", heuristics::explainWasabi2(tx, minInputCount));
     }, py::arg("tx"), py::arg("min_input_count") = std::nullopt,
        "Return all applicable Wasabi 2 checks and the inputs and outputs that failed them.");
+    cl.def_static("wasabi2_denominations", []() {
+        const auto &amounts = CoinjoinUtils::ww2_denominations;
+        std::vector<long> sorted(amounts.begin(), amounts.end());
+        std::sort(sorted.begin(), sorted.end());
+        return sorted;
+    }, "Return the detector's standard Wasabi 2 output amounts in satoshis.");
 
     cl.def_property_readonly_static(
           "is_peeling_chain",
