@@ -823,7 +823,9 @@ namespace blocksci {
                 prev_input_value = input.getValue();
             }
 
-            if (usedAddresses.size() + usedWitnessUnknownAddresses.size() < 5) {
+            constexpr size_t minimumUniqueAddresses = 5;
+            const auto inputAddressCount = usedAddresses.size() + usedWitnessUnknownAddresses.size();
+            if (checks.atLeast(rules::uniqueInputAddresses, inputAddressCount, minimumUniqueAddresses).shouldStop()) {
                 if (debug) {
                     std::cout << "Input addresses: " << usedAddresses.size() << " + "
                               << usedWitnessUnknownAddresses.size() << std::endl;
@@ -860,7 +862,8 @@ namespace blocksci {
                     count++;
                 }
             }
-            if (usedAddresses.size() + usedWitnessUnknownAddresses.size() < 5) {
+            const auto outputAddressCount = usedAddresses.size() + usedWitnessUnknownAddresses.size();
+            if (checks.atLeast(rules::uniqueOutputAddresses, outputAddressCount, minimumUniqueAddresses).shouldStop()) {
                 if (debug) {
                     std::cout << "Output addresses: " << usedAddresses.size() << " + "
                               << usedWitnessUnknownAddresses.size() << std::endl;

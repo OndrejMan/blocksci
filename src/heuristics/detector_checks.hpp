@@ -11,6 +11,8 @@ namespace blocksci {
             inline constexpr char inputCount[] = "input_count";
 
             inline constexpr char firstWasabi2Block[] = "first_wasabi2_block";
+            inline constexpr char uniqueInputAddresses[] = "unique_input_addresses";
+            inline constexpr char uniqueOutputAddresses[] = "unique_output_addresses";
         }
 
         // The bulk detector instantiates the same predicates without recording or allocating a trace.
