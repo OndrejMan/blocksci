@@ -1079,17 +1079,17 @@ namespace blocksci {
 
             std::unordered_map<int64_t, int> valueCounts;
             int maxCount = 0;
+            bool unsupported = false;
             for (const auto &o : outputs) {
-                if (o.getAddress().getType() == AddressType::Enum::NULL_DATA) {
-                    return false;
-                }
-                if (o.getType() == AddressType::Enum::NONSTANDARD) {
-                    return false;
+                if (o.getAddress().getType() == AddressType::Enum::NULL_DATA ||
+                    o.getType() == AddressType::Enum::NONSTANDARD) {
+                    unsupported = true;
+                    break;
                 }
                 maxCount = std::max(maxCount, ++valueCounts[o.getValue()]);
             }
             constexpr int minimumMixOutputs = 5;
-            if (maxCount < minimumMixOutputs) {
+            if (unsupported || maxCount < minimumMixOutputs) {
                 return false;
             }
 
