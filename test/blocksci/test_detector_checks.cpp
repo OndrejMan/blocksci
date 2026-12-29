@@ -9,20 +9,27 @@ TEST(DetectorChecksTest, OnlyFailedBulkChecksStopEvaluation) {
     DetectorChecks<false> bulk{nullptr};
     CoinJoinExplanation trace{};
     DetectorChecks<true> explain{&trace};
+    int calls = 0;
+    const auto countFailuresExplainCallback = [&](const auto &, const char *name) {
+        EXPECT_STREQ(name, "input_count");
+        ++calls;
+    };
 
-    const auto bulkPass = bulk.atLeast(rules::inputCount, 5, 5);
+    const auto bulkPass = bulk.atLeast(rules::inputCount, 5, 5, countFailuresExplainCallback);
     EXPECT_TRUE(bulkPass.passed);
     EXPECT_FALSE(bulkPass.shouldStop());
-    const auto bulkFail = bulk.atLeast(rules::inputCount, 3, 5);
+    const auto bulkFail = bulk.atLeast(rules::inputCount, 3, 5, countFailuresExplainCallback);
     EXPECT_FALSE(bulkFail.passed);
     EXPECT_TRUE(bulkFail.shouldStop());
 
-    const auto explainPass = explain.atLeast(rules::inputCount, 5, 5);
+    const auto explainPass = explain.atLeast(rules::inputCount, 5, 5, countFailuresExplainCallback);
     EXPECT_TRUE(explainPass.passed);
     EXPECT_FALSE(explainPass.shouldStop());
-    const auto explainFail = explain.atLeast(rules::inputCount, 3, 5);
+    EXPECT_EQ(calls, 0);
+    const auto explainFail = explain.atLeast(rules::inputCount, 3, 5, countFailuresExplainCallback);
     EXPECT_FALSE(explainFail.passed);
     EXPECT_FALSE(explainFail.shouldStop());
+    EXPECT_EQ(calls, 1);
     EXPECT_FALSE(explain.accepted());
 }
 }  // namespace

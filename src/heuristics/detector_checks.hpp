@@ -20,6 +20,18 @@ namespace blocksci {
             inline constexpr char wasabi2Denominations[] = "wasabi2_denominations";
         }
 
+        // Borrow the range until the check runs. Only a failed rule in an explanation iterates it.
+        template <typename Range, typename Predicate>
+        auto violationsWhere(Range &items, Predicate violates) {
+            return [&items, violates](const auto &checks, const char *rule) {
+                for (const auto &item : items) {
+                    if (violates(item)) {
+                        checks.violation(rule, item);
+                    }
+                }
+            };
+        }
+
         // The bulk detector instantiates the same predicates without recording or allocating a trace.
         template <bool Explain>
         struct DetectorChecks {
@@ -33,11 +45,15 @@ namespace blocksci {
 
             CoinJoinExplanation *trace;
 
-            template <typename Value>
-            CheckResult check(const char *name, bool passed, Value value, const char *comparison, double limit) const {
+            template <typename Value, typename... OnFailure>
+            CheckResult check(const char *name, bool passed, Value value, const char *comparison, double limit,
+                              const OnFailure &...onFailure) const {
                 if constexpr (Explain) {
                     trace->rules.push_back({name, passed, std::is_same_v<Value, bool>,
                                             static_cast<double>(value), comparison, limit});
+                    if (!passed) {
+                        (onFailure(*this, name), ...);
+                    }
                 }
                 return {passed};
             }
@@ -61,16 +77,19 @@ namespace blocksci {
                 }
             }
 
-            CheckResult atLeast(const char *name, double value, double minimum) const {
-                return check(name, value >= minimum, value, ">=", minimum);
+            template <typename... OnFailure>
+            CheckResult atLeast(const char *name, double value, double minimum, const OnFailure &...onFailure) const {
+                return check(name, value >= minimum, value, ">=", minimum, onFailure...);
             }
 
-            CheckResult greaterThan(const char *name, double value, double limit) const {
-                return check(name, value > limit, value, ">", limit);
+            template <typename... OnFailure>
+            CheckResult greaterThan(const char *name, double value, double limit, const OnFailure &...onFailure) const {
+                return check(name, value > limit, value, ">", limit, onFailure...);
             }
 
-            CheckResult isTrue(const char *name, bool condition) const {
-                return check(name, condition, condition, "==", true);
+            template <typename... OnFailure>
+            CheckResult isTrue(const char *name, bool condition, const OnFailure &...onFailure) const {
+                return check(name, condition, condition, "==", true, onFailure...);
             }
         };
     }

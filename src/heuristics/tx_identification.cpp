@@ -901,7 +901,12 @@ namespace blocksci {
                 std::cout << "Output count: " << count << ", " << tx.outputCount() * denominationShare << std::endl;
             }
             const auto required = tx.outputCount() * denominationShare;
-            if (checks.greaterThan(rules::wasabi2Denominations, count, required).shouldStop()) {
+            const auto nonDenominationsExplainCallback = violationsWhere(outputs, [](const Output &output) {
+                return !CoinjoinUtils::ww2_denominations.count(output.getValue());
+            });
+            const auto denominations =
+                checks.greaterThan(rules::wasabi2Denominations, count, required, nonDenominationsExplainCallback);
+            if (denominations.shouldStop()) {
                 return false;
             }
             return checks.accepted();

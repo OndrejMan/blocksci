@@ -108,6 +108,26 @@ TEST(Wasabi2CoinJoinTest, ExplanationUsesActualTypesAndMinimum) {
     }
 }
 
+TEST(Wasabi2CoinJoinTest, ExplainsIndependentFailuresInDetectorOrder) {
+    using namespace blocksci;
+    SyntheticWasabi2JoinMarketOverlap round(AddressType::PUBKEYHASH);
+    for (uint16_t i = 0; i < 6; ++i) {
+        round.setOutput(i, AddressType::SCRIPTHASH, wasabi2Denomination - 1);
+    }
+    const auto trace = heuristics::explainWasabi2(round.transaction, 50);
+    EXPECT_FALSE(trace.isCoinjoin);
+    EXPECT_EQ(trace.isCoinjoin, heuristics::isWasabi2CoinJoin(round.transaction, 50));
+    const auto failures = failedRules(trace);
+    ASSERT_EQ(failures.size(), 5u);
+    EXPECT_STREQ(failures[0].name, "input_address_types");
+    EXPECT_STREQ(failures[1].name, "output_address_types");
+    EXPECT_STREQ(failures[2].name, "input_count");
+    EXPECT_STREQ(failures[3].name, "output_values_descending");
+    EXPECT_STREQ(failures[4].name, "wasabi2_denominations");
+    EXPECT_EQ(failures[4].observed, 14);
+    EXPECT_EQ(trace.violations.size(), 20u + 6u + 1u + 6u);
+}
+
 TEST(Wasabi2CoinJoinTest, ExplainsOrderingAndStrictDenominationShare) {
     using namespace blocksci;
     SyntheticWasabi2JoinMarketOverlap round;
@@ -123,10 +143,19 @@ TEST(Wasabi2CoinJoinTest, ExplainsOrderingAndStrictDenominationShare) {
     EXPECT_STREQ(boundary.rules.back().comparison, ">");
     EXPECT_EQ(boundary.rules.back().observed, 15);
     EXPECT_EQ(boundary.rules.back().threshold, 15);
+    ASSERT_EQ(boundary.violations.size(), 5u);
+    for (size_t i = 0; i < boundary.violations.size(); ++i) {
+        const auto &item = boundary.violations[i];
+        EXPECT_STREQ(item.rule, "wasabi2_denominations");
+        EXPECT_STREQ(item.side, "output");
+        EXPECT_EQ(item.index, 15u + i);
+    }
 
     round.setOutput(15, AddressType::WITNESS_PUBKEYHASH, wasabi2Denomination);
     EXPECT_TRUE(heuristics::isWasabi2CoinJoin(round.transaction));
-    EXPECT_TRUE(heuristics::explainWasabi2(round.transaction).isCoinjoin);
+    const auto above = heuristics::explainWasabi2(round.transaction);
+    EXPECT_TRUE(above.isCoinjoin);
+    EXPECT_TRUE(above.violations.empty());
 
     round.setOutput(18, AddressType::WITNESS_PUBKEYHASH, wasabi2Denomination);
     const auto unsorted = heuristics::explainWasabi2(round.transaction);
