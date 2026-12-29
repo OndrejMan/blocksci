@@ -1,6 +1,9 @@
 import json
+from collections import Counter
 
 import pytest
+
+import blocksci
 
 
 def txids(transactions):
@@ -27,6 +30,50 @@ def test_regtest_config_disables_coinjoin_height_thresholds(linked_coinjoin_chai
 
     for threshold in COINJOIN_THRESHOLDS:
         assert coinjoin_config[threshold] == 0, threshold
+
+
+@pytest.mark.btc
+def test_joinmarket_explanation_agrees_with_bulk_filter(linked_coinjoin_chain):
+    chain = linked_coinjoin_chain
+    detected = txids(chain.filter_coinjoin_txes_raw(0, len(chain), "joinmarket"))
+    decisions = set()
+    for block in chain:
+        for tx in block:
+            result = blocksci.heuristics.explain_joinmarket(tx)
+            assert result["heuristic"] == "joinmarket"
+            assert result["is_coinjoin"] == (str(tx.hash) in detected)
+            assert result["rules"]
+            failures = [rule["name"] for rule in result["rules"] if not rule["passed"]]
+            assert result["failed_rules"] == failures
+            assert result["is_coinjoin"] == (not failures)
+            assert not set(failures).intersection(result["skipped_rules"])
+            assert all(item["rule"] in failures for item in result["violations"])
+            decisions.add(result["is_coinjoin"])
+            json.dumps(result)
+    assert decisions == {False, True}
+
+
+@pytest.mark.btc
+def test_joinmarket_repeated_change_reason(repeated_change_chain, repeated_change_data):
+    for txid in repeated_change_data.values():
+        tx = repeated_change_chain.tx_with_hash(txid)
+        result = blocksci.heuristics.explain_joinmarket(tx)
+        assert not result["is_coinjoin"]
+        assert "repeated_change" in result["failed_rules"]
+        rules = {rule["name"]: rule for rule in result["rules"]}
+        assert rules["unsupported_output_script"]["observed"] is False
+        assert rules["unsupported_output_script"]["expected"] is False
+        unique = rules["unique_mix_value"]
+        assert unique["observed"] == 1 and not isinstance(unique["observed"], bool)
+        assert unique["expected"] == "== 1"
+        assert rules["repeated_change"]["observed"] > 1
+        assert rules["repeated_change"]["expected"] == "<= 1"
+        counts = Counter(out.value for out in tx.outputs)
+        assert [item for item in result["violations"] if item["rule"] == "repeated_change"] == [
+            {"rule": "repeated_change", "side": "output", "index": i, "value": out.value,
+             "occurrences": counts[out.value]}
+            for i, out in enumerate(tx.outputs) if 1 < counts[out.value] < max(counts.values())
+        ]
 
 
 @pytest.mark.btc
