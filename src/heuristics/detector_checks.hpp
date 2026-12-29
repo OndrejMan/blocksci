@@ -13,6 +13,7 @@ namespace blocksci {
             inline constexpr char firstWasabi2Block[] = "first_wasabi2_block";
             inline constexpr char inputAddressTypes[] = "input_address_types";
             inline constexpr char outputAddressTypes[] = "output_address_types";
+            inline constexpr char inputValuesDescending[] = "input_values_descending";
             inline constexpr char uniqueInputAddresses[] = "unique_input_addresses";
             inline constexpr char uniqueOutputAddresses[] = "unique_output_addresses";
             inline constexpr char wasabi2Denominations[] = "wasabi2_denominations";

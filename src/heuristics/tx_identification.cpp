@@ -807,6 +807,7 @@ namespace blocksci {
             }
 
             long long prev_input_value = -1;
+            bool inputsDescending = true;
             std::unordered_set<Address> usedAddresses;
             std::unordered_set<std::string> usedWitnessUnknownAddresses;
             for (const auto &input : tx.inputs()) {
@@ -814,7 +815,11 @@ namespace blocksci {
                     if (debug) {
                         std::cout << "Input value: " << input.getValue() << std::endl;
                     }
-                    return false;
+                    inputsDescending = false;
+                    if constexpr (!Explain) {
+                        break;
+                    }
+                    checks.violation(rules::inputValuesDescending, input);
                 }
 
                 if (input.getAddress().getType() == AddressType::Enum::WITNESS_UNKNOWN) {
@@ -830,6 +835,9 @@ namespace blocksci {
                 prev_input_value = input.getValue();
             }
 
+            if (checks.isTrue(rules::inputValuesDescending, inputsDescending).shouldStop()) {
+                return false;
+            }
             constexpr size_t minimumUniqueAddresses = 5;
             const auto inputAddressCount = usedAddresses.size() + usedWitnessUnknownAddresses.size();
             if (checks.atLeast(rules::uniqueInputAddresses, inputAddressCount, minimumUniqueAddresses).shouldStop()) {
