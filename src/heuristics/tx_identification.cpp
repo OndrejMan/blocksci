@@ -1077,9 +1077,6 @@ namespace blocksci {
                 return false;
             }
 
-            // ---------------------------------------------------------
-            // 1. Reject OP_RETURN outputs
-            // ---------------------------------------------------------
             std::unordered_map<int64_t, int> valueCounts;
             for (const auto &o : outputs) {
                 if (o.getAddress().getType() == AddressType::Enum::NULL_DATA) {
@@ -1091,9 +1088,6 @@ namespace blocksci {
                 valueCounts[o.getValue()]++;
             }
 
-            // ---------------------------------------------------------
-            // 2. Find most common output value (the "mix amount")
-            // ---------------------------------------------------------
             int maxCount = 0;
             for (const auto &p : valueCounts) {
                 if (p.second > maxCount) {
@@ -1105,8 +1099,7 @@ namespace blocksci {
                 return false;
             }
 
-            // Only one denomination is allowed to repeat (and only one value should have maxCount)
-            int maxCountValues = 0;  // Count how many different values have maxCount
+            int maxCountValues = 0;
             for (const auto &p : valueCounts) {
                 if (p.second > 1 && p.second != maxCount) {
                     return false;
@@ -1116,7 +1109,6 @@ namespace blocksci {
                 }
             }
 
-            // Ensure only one value has the maximum count
             if (maxCountValues != 1) {
                 return false;
             }
@@ -1164,9 +1156,6 @@ namespace blocksci {
                 return false;
             }
 
-            // ---------------------------------------------------------
-            // 6. Change output count validation
-            // ---------------------------------------------------------
             int64_t mixValue = 0;
             for (const auto &p : valueCounts) {
                 if (p.second == maxCount) {
@@ -1175,7 +1164,6 @@ namespace blocksci {
                 }
             }
 
-            // Mix value should be above dust threshold (10,000 satoshis minimum)
             if (mixValue < 10000) {
                 return false;
             }
@@ -1184,16 +1172,12 @@ namespace blocksci {
             for (const auto &o : outputs) {
                 if (o.getValue() != mixValue) {
                     changeOutputCount++;
-                    // Count suspiciously small change outputs (< 5000 sats)
                     if (o.getValue() < 5000) {
                         return false;
                     }
                 }
             }
 
-            // For N participants, allow 0 to N change outputs
-            // 0 = no participant has change (all inputs exactly equal mix amount)
-            // N = every participant has change
             if (changeOutputCount > maxCount) {
                 return false;
             }
