@@ -127,6 +127,14 @@ TEST(Wasabi2CoinJoinTest, ExplainsOrderingAndStrictDenominationShare) {
     round.setOutput(15, AddressType::WITNESS_PUBKEYHASH, wasabi2Denomination);
     EXPECT_TRUE(heuristics::isWasabi2CoinJoin(round.transaction));
     EXPECT_TRUE(heuristics::explainWasabi2(round.transaction).isCoinjoin);
+
+    round.setOutput(18, AddressType::WITNESS_PUBKEYHASH, wasabi2Denomination);
+    const auto unsorted = heuristics::explainWasabi2(round.transaction);
+    EXPECT_FALSE(heuristics::isWasabi2CoinJoin(round.transaction));
+    EXPECT_FALSE(unsorted.isCoinjoin);
+    const auto failures = failedRules(unsorted);
+    ASSERT_EQ(failures.size(), 1u);
+    EXPECT_STREQ(failures.front().name, "output_values_descending");
 }
 
 TEST(JoinMarketCoinJoinTest, ExcludesTransactionsRecognizedAsWasabi2) {

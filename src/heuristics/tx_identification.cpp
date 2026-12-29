@@ -852,13 +852,18 @@ namespace blocksci {
             usedWitnessUnknownAddresses.clear();
 
             long long prev_output_value = -1;
+            bool outputsDescending = true;
             int count = 0;
             for (const auto &output : outputs) {
                 if (prev_output_value != -1 && output.getValue() > prev_output_value) {
                     if (debug) {
                         std::cout << "Output value: " << output.getValue() << std::endl;
                     }
-                    return false;
+                    outputsDescending = false;
+                    if constexpr (!Explain) {
+                        break;
+                    }
+                    checks.violation(rules::outputValuesDescending, output);
                 }
 
                 if (output.getAddress().getType() == AddressType::Enum::WITNESS_UNKNOWN) {
@@ -876,6 +881,9 @@ namespace blocksci {
                     CoinjoinUtils::ww2_denominations.end()) {
                     count++;
                 }
+            }
+            if (checks.isTrue(rules::outputValuesDescending, outputsDescending).shouldStop()) {
+                return false;
             }
             const auto outputAddressCount = usedAddresses.size() + usedWitnessUnknownAddresses.size();
             if (checks.atLeast(rules::uniqueOutputAddresses, outputAddressCount, minimumUniqueAddresses).shouldStop()) {
