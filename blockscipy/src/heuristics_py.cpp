@@ -5,10 +5,13 @@
 //  Created by Malte Möser on 10/3/17.
 //
 
+#include <algorithm>
 #include <blocksci/chain/blockchain.hpp>
+#include <blocksci/chain/coinjoin_utils.hpp>
 #include <blocksci/chain/transaction.hpp>
 #include <blocksci/cluster/coinjoin_clustering_heuristics.hpp>
 #include <blocksci/heuristics.hpp>
+#include <pybind11/stl.h>
 
 #include "caster_py.hpp"
 #include "proxy.hpp"
@@ -25,6 +28,46 @@ namespace {
         if (PyErr_WarnEx(PyExc_DeprecationWarning, message, 1) != 0) {
             throw py::error_already_set();
         }
+    }
+
+    py::dict explanation(const char *protocol, const heuristics::CoinJoinExplanation &trace) {
+        py::list rules, failed;
+        for (const auto &rule : trace.rules) {
+            py::dict row;
+            row["name"] = rule.name;
+            row["passed"] = rule.passed;
+            if (rule.isBoolean) {
+                row["observed"] = bool(rule.observed);
+                row["expected"] = bool(rule.threshold);
+            } else {
+                row["observed"] = rule.observed;
+                row["expected"] = py::str("{} {:.15g}").format(rule.comparison, rule.threshold);
+            }
+            rules.append(row);
+            if (!rule.passed) {
+                failed.append(rule.name);
+            }
+        }
+        py::dict result;
+        result["heuristic"] = protocol;
+        result["is_coinjoin"] = trace.isCoinjoin;
+        result["rules"] = rules;
+        result["failed_rules"] = failed;
+        result["skipped_rules"] = trace.skippedRules;
+        py::list violations;
+        for (const auto &item : trace.violations) {
+            py::dict detail;
+            detail["rule"] = item.rule;
+            detail["side"] = item.side;
+            detail["index"] = item.index;
+            detail["value"] = item.value;
+            if (item.occurrences) {
+                detail["occurrences"] = item.occurrences;
+            }
+            violations.append(detail);
+        }
+        result["violations"] = violations;
+        return result;
     }
 }  // namespace
 
@@ -47,6 +90,22 @@ void init_heuristics(py::module &m) {
         .value("Timeout", heuristics::CoinJoinResult::Timeout);
 
     py::class_<Heuristics> cl(m, "heuristics");
+
+    cl.def_static("explain_joinmarket", [](const Transaction &tx) {
+        return explanation("joinmarket", heuristics::explainJoinMarket(tx));
+    }, py::arg("tx"), "Return all applicable JoinMarket checks and the inputs and outputs that failed them.");
+    cl.def_static("explain_wasabi2", [](const Transaction &tx, std::optional<uint64_t> minInputCount) {
+        return explanation("wasabi2", heuristics::explainWasabi2(tx, minInputCount));
+    }, py::arg("tx"), py::arg("min_input_count") = std::nullopt,
+       "Return all applicable Wasabi 2 checks and the inputs and outputs that failed them.");
+    cl.def_static("wasabi2_denominations", []() {
+        const auto &amounts = CoinjoinUtils::ww2_denominations;
+        std::vector<long> sorted(amounts.begin(), amounts.end());
+        std::sort(sorted.begin(), sorted.end());
+        return sorted;
+    }, "Return the detector's standard Wasabi 2 output amounts in satoshis.");
+    cl.def_readonly_static("wasabi2_threshold_change_block", &CoinjoinUtils::FirstPostZkSNACKsBlock,
+                           "First block using the post-zkSNACKs Wasabi 2 detection thresholds.");
 
     cl.def_property_readonly_static(
           "is_peeling_chain",

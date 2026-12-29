@@ -13,6 +13,7 @@
 #include <blocksci/chain/transaction.hpp>
 #include <blocksci/heuristics/tx_identification.hpp>
 #include <blocksci/scripts/script_variant.hpp>
+#include "detector_checks.hpp"
 #include "witness_unknown_key.hpp"
 #include <internal/script_view.hpp>
 #include <iostream>
@@ -758,49 +759,55 @@ namespace blocksci {
             return _isWasabi1PostStaticCoordinator(tx);
         }
 
-        /**
-         * Wasabi2 CoinJoin detection heuristic.
-         * Ported from Dumplings
-         */
-        bool isWasabi2CoinJoin(const Transaction &tx, std::optional<uint64_t> inputCount, bool debug) {
-            // first ww2 coinjoin block
+        template <typename Range, bool Explain>
+        static auto checkWasabiAddressTypes(const Range &items, bool debug, const char *side, const char *rule,
+                                            DetectorChecks<Explain> checks) {
+            bool allowed = true;
+            for (const auto &item : items) {
+                const auto type = item.getType();
+                if (type != AddressType::Enum::WITNESS_PUBKEYHASH &&
+                    type != AddressType::Enum::WITNESS_TAPROOT && type != AddressType::Enum::WITNESS_UNKNOWN) {
+                    if (debug) {
+                        std::cout << side << " type: " << type << std::endl;
+                    }
+                    allowed = false;
+                    if constexpr (!Explain) {
+                        break;
+                    }
+                    checks.violation(rule, item);
+                }
+            }
+            return checks.isTrue(rule, allowed);
+        }
 
+        template <bool Explain>
+        static bool evaluateWasabi2(const Transaction &tx, std::optional<uint64_t> inputCount, bool debug,
+                                    DetectorChecks<Explain> checks) {
             auto blockHeight = tx.getBlockHeight();
-            if (blockHeight < blocksci::CoinjoinUtils::FirstWasabi2Block) {
+            if (checks.atLeast(rules::firstWasabi2Block, blockHeight, CoinjoinUtils::FirstWasabi2Block).shouldStop()) {
                 return false;
             }
-            auto inputLimit = blockHeight < blocksci::CoinjoinUtils::FirstPostZkSNACKsBlock ? 50 : 20;
-            for (const auto &input : tx.inputs()) {
-                if (input.getType() != AddressType::Enum::WITNESS_PUBKEYHASH &&
-                    input.getType() != AddressType::Enum::WITNESS_TAPROOT &&
-                    input.getType() != AddressType::Enum::WITNESS_UNKNOWN) {
-                    if (debug) {
-                        std::cout << "Input type: " << input.getType() << std::endl;
-                    }
-                    return false;
-                }
+            constexpr uint64_t zkSnacksMinimumInputs = 50;
+            constexpr uint64_t postZkSnacksMinimumInputs = 20;
+            const bool early = blockHeight < CoinjoinUtils::FirstPostZkSNACKsBlock;
+            const auto inputLimit = inputCount.value_or(early ? zkSnacksMinimumInputs : postZkSnacksMinimumInputs);
+            if (checkWasabiAddressTypes(tx.inputs(), debug, "Input", rules::inputAddressTypes, checks).shouldStop()) {
+                return false;
             }
-            for (const auto &output : tx.outputs()) {
-                if (output.getType() != AddressType::Enum::WITNESS_PUBKEYHASH &&
-                    output.getType() != AddressType::Enum::WITNESS_TAPROOT &&
-                    output.getType() != AddressType::Enum::WITNESS_UNKNOWN) {
-                    if (debug) {
-                        std::cout << "Output type: " << output.getType() << std::endl;
-                    }
-                    return false;
-                }
+            const auto outputs = tx.outputs();
+            if (checkWasabiAddressTypes(outputs, debug, "Output", rules::outputAddressTypes, checks).shouldStop()) {
+                return false;
             }
 
-            if ((inputCount.has_value() && tx.inputCount() < inputCount.value()) ||
-                (!inputCount.has_value() && tx.inputCount() < inputLimit)) {
+            if (checks.atLeast(rules::inputCount, tx.inputCount(), inputLimit).shouldStop()) {
                 if (debug) {
                     std::cout << "Input count: " << tx.inputCount() << std::endl;
                 }
                 return false;
             }
 
-            // Inputs are ordered descending and there are more than 3 input addresses.
             long long prev_input_value = -1;
+            bool inputsDescending = true;
             std::unordered_set<Address> usedAddresses;
             std::unordered_set<std::string> usedWitnessUnknownAddresses;
             for (const auto &input : tx.inputs()) {
@@ -808,7 +815,11 @@ namespace blocksci {
                     if (debug) {
                         std::cout << "Input value: " << input.getValue() << std::endl;
                     }
-                    return false;
+                    inputsDescending = false;
+                    if constexpr (!Explain) {
+                        break;
+                    }
+                    checks.violation(rules::inputValuesDescending, input);
                 }
 
                 if (input.getAddress().getType() == AddressType::Enum::WITNESS_UNKNOWN) {
@@ -824,7 +835,12 @@ namespace blocksci {
                 prev_input_value = input.getValue();
             }
 
-            if (usedAddresses.size() + usedWitnessUnknownAddresses.size() < 5) {
+            if (checks.isTrue(rules::inputValuesDescending, inputsDescending).shouldStop()) {
+                return false;
+            }
+            constexpr size_t minimumUniqueAddresses = 5;
+            const auto inputAddressCount = usedAddresses.size() + usedWitnessUnknownAddresses.size();
+            if (checks.atLeast(rules::uniqueInputAddresses, inputAddressCount, minimumUniqueAddresses).shouldStop()) {
                 if (debug) {
                     std::cout << "Input addresses: " << usedAddresses.size() << " + "
                               << usedWitnessUnknownAddresses.size() << std::endl;
@@ -835,15 +851,19 @@ namespace blocksci {
             usedAddresses.clear();
             usedWitnessUnknownAddresses.clear();
 
-            // Outputs are ordered descending + there are more than 80% of outputs that are WW2 denominations
             long long prev_output_value = -1;
+            bool outputsDescending = true;
             int count = 0;
-            for (const auto &output : tx.outputs()) {
+            for (const auto &output : outputs) {
                 if (prev_output_value != -1 && output.getValue() > prev_output_value) {
                     if (debug) {
                         std::cout << "Output value: " << output.getValue() << std::endl;
                     }
-                    return false;
+                    outputsDescending = false;
+                    if constexpr (!Explain) {
+                        break;
+                    }
+                    checks.violation(rules::outputValuesDescending, output);
                 }
 
                 if (output.getAddress().getType() == AddressType::Enum::WITNESS_UNKNOWN) {
@@ -862,7 +882,11 @@ namespace blocksci {
                     count++;
                 }
             }
-            if (usedAddresses.size() + usedWitnessUnknownAddresses.size() < 5) {
+            if (checks.isTrue(rules::outputValuesDescending, outputsDescending).shouldStop()) {
+                return false;
+            }
+            const auto outputAddressCount = usedAddresses.size() + usedWitnessUnknownAddresses.size();
+            if (checks.atLeast(rules::uniqueOutputAddresses, outputAddressCount, minimumUniqueAddresses).shouldStop()) {
                 if (debug) {
                     std::cout << "Output addresses: " << usedAddresses.size() << " + "
                               << usedWitnessUnknownAddresses.size() << std::endl;
@@ -870,11 +894,32 @@ namespace blocksci {
                 return false;
             }
 
-            const auto denominationShare = blockHeight < blocksci::CoinjoinUtils::FirstPostZkSNACKsBlock ? 0.8 : 0.75;
+            constexpr double zkSnacksDenominationShare = 0.8;
+            constexpr double postZkSnacksDenominationShare = 0.75;
+            const auto denominationShare = early ? zkSnacksDenominationShare : postZkSnacksDenominationShare;
             if (debug) {
                 std::cout << "Output count: " << count << ", " << tx.outputCount() * denominationShare << std::endl;
             }
-            return count > (tx.outputCount() * denominationShare);
+            const auto required = tx.outputCount() * denominationShare;
+            const auto nonDenominationsExplainCallback = violationsWhere(outputs, [](const Output &output) {
+                return !CoinjoinUtils::ww2_denominations.count(output.getValue());
+            });
+            const auto denominations =
+                checks.greaterThan(rules::wasabi2Denominations, count, required, nonDenominationsExplainCallback);
+            if (denominations.shouldStop()) {
+                return false;
+            }
+            return checks.accepted();
+        }
+
+        bool isWasabi2CoinJoin(const Transaction &tx, std::optional<uint64_t> inputCount, bool debug) {
+            return evaluateWasabi2(tx, inputCount, debug, DetectorChecks<false>{nullptr});
+        }
+
+        CoinJoinExplanation explainWasabi2(const Transaction &tx, std::optional<uint64_t> inputCount) {
+            CoinJoinExplanation trace{};
+            trace.isCoinjoin = evaluateWasabi2(tx, inputCount, false, DetectorChecks<true>{&trace});
+            return trace;
         }
 
         /**
@@ -1065,171 +1110,216 @@ namespace blocksci {
                    type == AddressType::Enum::WITNESS_TAPROOT || type == AddressType::Enum::MULTISIG;
         }
 
-        bool isJoinMarketCoinJoin(const Transaction &tx) {
-            if (isWasabi1CoinJoin(tx) || isWasabi2CoinJoin(tx) || isWhirlpoolCoinJoin(tx) || isAshigaruCoinJoin(tx)) {
+        template <bool Explain>
+        static auto checkProtocolOverlap(const Transaction &tx, DetectorChecks<Explain> checks)
+            -> typename DetectorChecks<Explain>::CheckResult {
+            const auto noWasabi1 = checks.isFalse(rules::wasabi1Overlap, isWasabi1CoinJoin(tx));
+            if (noWasabi1.shouldStop()) {
+                return noWasabi1;
+            }
+            const auto noWasabi2 = checks.isFalse(rules::wasabi2Overlap, isWasabi2CoinJoin(tx));
+            if (noWasabi2.shouldStop()) {
+                return noWasabi2;
+            }
+
+            // Both pool detectors read the first output.
+            const bool hasOutputs = tx.outputCount() != 0;
+            const auto noWhirlpool = checks.isFalse(rules::whirlpoolOverlap, hasOutputs && isWhirlpoolCoinJoin(tx));
+            if (noWhirlpool.shouldStop()) {
+                return noWhirlpool;
+            }
+            const auto noAshigaru = checks.isFalse(rules::ashigaruOverlap, hasOutputs && isAshigaruCoinJoin(tx));
+            return {noWasabi1.passed && noWasabi2.passed && noWhirlpool.passed && noAshigaru.passed};
+        }
+
+        template <bool Explain>
+        static auto checkAddressReuse(const InputRange &inputs, const OutputRange &outputs,
+                                      DetectorChecks<Explain> checks) {
+            // This covers duplicate outputs as well as input and cross-side reuse.
+            std::unordered_map<Address, int> scriptCounts;
+            int maxReuse = 0;
+            for (const auto &i : inputs) {
+                maxReuse = std::max(maxReuse, ++scriptCounts[i.getAddress()]);
+            }
+            for (const auto &o : outputs) {
+                maxReuse = std::max(maxReuse, ++scriptCounts[o.getAddress()]);
+            }
+            constexpr int maxAddressUses = 1;
+            const auto addressUses = [&scriptCounts](const auto &item) {
+                return scriptCounts.at(item.getAddress());
+            };
+            const auto reusedInputsExplainCallback = occurrencesAbove(inputs, maxAddressUses, addressUses);
+            const auto reusedOutputsExplainCallback = occurrencesAbove(outputs, maxAddressUses, addressUses);
+            return checks.atMost(rules::noAddressReuse, maxReuse, maxAddressUses,
+                                 reusedInputsExplainCallback, reusedOutputsExplainCallback);
+        }
+
+        constexpr int maxJoinMarketChangeFrequency = 1;
+
+        template <bool Explain>
+        static auto checkChangeOutputs(const OutputRange &outputs, int64_t mixValue, int mixOutputCount,
+                                       const std::unordered_map<int64_t, int> &valueCounts,
+                                       DetectorChecks<Explain> checks)
+            -> typename DetectorChecks<Explain>::CheckResult {
+            constexpr int64_t minimumChange = 5'000;
+            int changeOutputCount = 0;
+            int64_t minChange = 0;
+            for (const auto &output : outputs) {
+                const auto value = output.getValue();
+                if (value == mixValue) {
+                    continue;
+                }
+                if constexpr (Explain) {
+                    const int frequency = valueCounts.at(value);
+                    if (frequency > maxJoinMarketChangeFrequency) {
+                        checks.violation(rules::repeatedChange, output, frequency);
+                    }
+                    if (value < minimumChange) {
+                        checks.violation(rules::changeValues, output);
+                    }
+                }
+                if (changeOutputCount == 0 || value < minChange) {
+                    minChange = value;
+                }
+                changeOutputCount++;
+            }
+
+            typename DetectorChecks<Explain>::CheckResult values{true};
+            if (changeOutputCount) {
+                values = checks.atLeast(rules::changeValues, minChange, minimumChange);
+                if (values.shouldStop()) {
+                    return values;
+                }
+            }
+            const auto count = checks.atMost(rules::changeOutputCount, changeOutputCount, mixOutputCount);
+            return {values.passed && count.passed};
+        }
+
+        template <bool Explain>
+        static auto checkSegwitShare(const InputRange &inputs, DetectorChecks<Explain> checks) {
+            int segwitInputCount = 0;
+            for (const auto &input : inputs) {
+                if (isSegwitType(input.getType())) {
+                    segwitInputCount++;
+                }
+            }
+            constexpr double minimumSegwitShare = 0.3;
+            const double segwitShare = static_cast<double>(segwitInputCount) / inputs.size();
+            const auto nonSegwitInputsExplainCallback = violationsWhere(inputs, [](const Input &input) {
+                return !isSegwitType(input.getType());
+            });
+            return checks.atLeast(rules::segwitInputs, segwitShare, minimumSegwitShare, nonSegwitInputsExplainCallback);
+        }
+
+        template <bool Explain>
+        static bool evaluateJoinMarket(const Transaction &tx, DetectorChecks<Explain> checks) {
+            if (checkProtocolOverlap(tx, checks).shouldStop()) {
                 return false;
             }
 
             const auto &inputs = tx.inputs();
             const auto &outputs = tx.outputs();
-
-            if (inputs.size() == 0 || outputs.size() == 0) {
-                return false;
-            }
-
-            // ---------------------------------------------------------
-            // 1. Reject OP_RETURN outputs
-            // ---------------------------------------------------------
-            std::unordered_map<int64_t, int> valueCounts;
-            for (const auto &o : outputs) {
-                if (o.getAddress().getType() == AddressType::Enum::NULL_DATA) {
-                    return false;
-                }
-                if (o.getType() == AddressType::Enum::NONSTANDARD) {
-                    return false;
-                }
-                valueCounts[o.getValue()]++;
-            }
-
-            // ---------------------------------------------------------
-            // 2. Find most common output value (the "mix amount")
-            // ---------------------------------------------------------
-            int maxCount = 0;
-            for (const auto &p : valueCounts) {
-                if (p.second > maxCount) {
-                    maxCount = p.second;
-                }
-            }
-
-            if (maxCount < 5) {
-                return false;
-            }
-
-            // Only one denomination is allowed to repeat (and only one value should have maxCount)
-            int maxCountValues = 0;  // Count how many different values have maxCount
-            for (const auto &p : valueCounts) {
-                if (p.second > 1 && p.second != maxCount) {
-                    return false;
-                }
-                if (p.second == maxCount) {
-                    maxCountValues++;
-                }
-            }
-
-            // Ensure only one value has the maximum count
-            if (maxCountValues != 1) {
-                return false;
-            }
-
-            // ---------------------------------------------------------
-            // 3. Input / Output sanity checks
-            // ---------------------------------------------------------
             const size_t numIns = inputs.size();
             const size_t numOuts = outputs.size();
-            const size_t participantCount = static_cast<size_t>(maxCount);
-
-            // Basic structural sanity - JoinMarket needs reasonable input/output counts
-            if (numIns < 2 || numOuts < 3) {  // Minimum for any coinjoin
+            constexpr size_t minimumInputs = 2;
+            constexpr size_t minimumOutputs = 3;
+            if (checks.atLeast(rules::inputCount, numIns, minimumInputs).shouldStop() ||
+                checks.atLeast(rules::outputCount, numOuts, minimumOutputs).shouldStop()) {
                 return false;
             }
 
-            // Each mix output belongs to one participant, who must contribute
-            // at least one input. Allow at most five inputs per mix output on average.
-            if (numIns < participantCount || numIns > 5 * participantCount) {
-                return false;
-            }
-
-            // Outputs should not exceed twice the number of equal mix outputs
-            if (numOuts > (2 * maxCount + 1)) {
-                return false;
-            }
-
-            // ---------------------------------------------------------
-            // 4. Address reuse filter
-            // ---------------------------------------------------------
-            std::unordered_map<Address, int> scriptCounts;
-            for (const auto &i : inputs) {
-                scriptCounts[i.getAddress()]++;
-            }
+            std::unordered_map<int64_t, int> valueCounts;
+            int maxCount = 0;
+            bool unsupported = false;
             for (const auto &o : outputs) {
-                scriptCounts[o.getAddress()]++;
-            }
-
-            int maxReuse = 0;
-            for (const auto &p : scriptCounts) {
-                if (p.second > maxReuse) {
-                    maxReuse = p.second;
+                if (o.getAddress().getType() == AddressType::Enum::NULL_DATA ||
+                    o.getType() == AddressType::Enum::NONSTANDARD) {
+                    unsupported = true;
+                    if constexpr (!Explain) {
+                        break;
+                    }
+                    checks.violation(rules::unsupportedOutputScript, o);
                 }
+                maxCount = std::max(maxCount, ++valueCounts[o.getValue()]);
             }
-
-            if (maxReuse > 1) {
+            constexpr int minimumMixOutputs = 5;
+            if (checks.isFalse(rules::unsupportedOutputScript, unsupported).shouldStop() ||
+                checks.atLeast(rules::mixOutputCount, maxCount, minimumMixOutputs).shouldStop()) {
                 return false;
             }
 
-            // ---------------------------------------------------------
-            // 5. Output uniqueness sanity
-            // ---------------------------------------------------------
-            std::unordered_set<Address> uniqueOutputs;
-            for (const auto &o : outputs) {
-                uniqueOutputs.insert(o.getAddress());
-            }
-            if (uniqueOutputs.size() != numOuts) {
-                return false;
-            }
-
-            // ---------------------------------------------------------
-            // 6. Change output count validation
-            // ---------------------------------------------------------
+            // Report the largest secondary frequency regardless of hash iteration order.
             int64_t mixValue = 0;
+            int maxCountValues = 0;
+            int maxChangeCount = 0;
             for (const auto &p : valueCounts) {
                 if (p.second == maxCount) {
+                    maxCountValues++;
                     mixValue = p.first;
-                    break;
+                } else {
+                    maxChangeCount = std::max(maxChangeCount, p.second);
                 }
             }
-
-            // Mix value should be above dust threshold (10,000 satoshis minimum)
-            if (mixValue < 10000) {
+            const auto tiedOutputsExplainCallback = violationsWhere(outputs, [&](const Output &output) {
+                return valueCounts.at(output.getValue()) == maxCount;
+            }, maxCount);
+            const auto skipDependentRulesExplainCallback =
+                skipRules(rules::repeatedChange, rules::mixValue, rules::changeValues, rules::changeOutputCount);
+            constexpr int requiredMixValues = 1;
+            const auto uniqueMix = checks.equalTo(rules::uniqueMixValue, maxCountValues, requiredMixValues,
+                                                  tiedOutputsExplainCallback, skipDependentRulesExplainCallback);
+            if (uniqueMix.shouldStop()) {
                 return false;
             }
 
-            int changeOutputCount = 0;
-            for (const auto &o : outputs) {
-                if (o.getValue() != mixValue) {
-                    changeOutputCount++;
-                    // Count suspiciously small change outputs (< 5000 sats)
-                    if (o.getValue() < 5000) {
-                        return false;
-                    }
-                }
-            }
-
-            // For N participants, allow 0 to N change outputs
-            // 0 = no participant has change (all inputs exactly equal mix amount)
-            // N = every participant has change
-            if (changeOutputCount > maxCount) {
+            if (uniqueMix.passed &&
+                checks.atMost(rules::repeatedChange, maxChangeCount, maxJoinMarketChangeFrequency).shouldStop()) {
                 return false;
             }
 
-            // ---------------------------------------------------------
-            // 7. Script-type cohesion
-            // ---------------------------------------------------------
-            int segwitInputCount = 0;
-            for (const auto &i : inputs) {
-                if (isSegwitType(i.getType())) {
-                    segwitInputCount++;
-                }
-            }
-
-            double segwitFraction = static_cast<double>(segwitInputCount) / numIns;
-            if (segwitFraction < 0.3) {
+            constexpr int maxAverageInputsPerParticipant = 5;
+            constexpr int outputsPerParticipant = 2;
+            constexpr int extraOutputAllowance = 1;
+            const int inputLimit = maxAverageInputsPerParticipant * maxCount;
+            const int outputLimit = outputsPerParticipant * maxCount + extraOutputAllowance;
+            if (!maxCount) {
+                checks.skip(rules::inputsPerMixOutputMin, rules::inputsPerMixOutputMax, rules::outputCountMax);
+            } else if (checks.atLeast(rules::inputsPerMixOutputMin, numIns, maxCount).shouldStop() ||
+                       checks.atMost(rules::inputsPerMixOutputMax, numIns, inputLimit).shouldStop() ||
+                       checks.atMost(rules::outputCountMax, numOuts, outputLimit).shouldStop()) {
                 return false;
             }
 
-            // ---------------------------------------------------------
-            // If we got this far, it's a valid JoinMarket CoinJoin
-            // ---------------------------------------------------------
-            return true;
+            if (checkAddressReuse(inputs, outputs, checks).shouldStop()) {
+                return false;
+            }
+
+            if (uniqueMix.passed) {
+                constexpr int64_t minimumMixValue = 10'000;
+                if (checks.atLeast(rules::mixValue, mixValue, minimumMixValue).shouldStop()) {
+                    return false;
+                }
+                if (checkChangeOutputs(outputs, mixValue, maxCount, valueCounts, checks).shouldStop()) {
+                    return false;
+                }
+            }
+
+            if (!numIns) {
+                checks.skip(rules::segwitInputs);
+            } else if (checkSegwitShare(inputs, checks).shouldStop()) {
+                return false;
+            }
+            return checks.accepted();
+        }
+
+        bool isJoinMarketCoinJoin(const Transaction &tx) {
+            return evaluateJoinMarket(tx, DetectorChecks<false>{nullptr});
+        }
+
+        CoinJoinExplanation explainJoinMarket(const Transaction &tx) {
+            CoinJoinExplanation trace{};
+            trace.isCoinjoin = evaluateJoinMarket(tx, DetectorChecks<true>{&trace});
+            return trace;
         }
 
         ConsolidationType getConsolidationType(const Transaction &tx, double inputOutputRatio) {

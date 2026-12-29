@@ -9,6 +9,15 @@ def test_simple_coinjoin(chain, json_data):
     assert not blocksci.heuristics.is_coinjoin(tx)
 
 
+def test_subset_matching_defaults_replay_the_native_scan(chain):
+    defaults = blocksci.Blockchain.subset_matching_defaults()
+    assert defaults == dict(detector="definite", min_base_fee=5000, percentage_fee=0.00004, max_depth=200000)
+    with pytest.warns(DeprecationWarning):
+        implicit = chain.scan_coinjoins_by_subset_matching(0, len(chain))
+        explicit = chain.scan_coinjoins_by_subset_matching(0, len(chain), **defaults)
+    assert implicit == explicit
+
+
 @pytest.mark.parametrize("detector", ["possible", "definite"])
 def test_subset_matching_scan_finds_simple_coinjoin(chain, json_data, detector):
     with pytest.warns(DeprecationWarning, match="filter_coinjoin_txes_raw"):
