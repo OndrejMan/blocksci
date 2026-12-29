@@ -1165,12 +1165,13 @@ namespace blocksci {
             int64_t minChange = 0;
             for (const auto &output : outputs) {
                 const auto value = output.getValue();
-                if (value != mixValue) {
-                    if (changeOutputCount == 0 || value < minChange) {
-                        minChange = value;
-                    }
-                    changeOutputCount++;
+                if (value == mixValue) {
+                    continue;
                 }
+                if (changeOutputCount == 0 || value < minChange) {
+                    minChange = value;
+                }
+                changeOutputCount++;
             }
 
             typename DetectorChecks<Explain>::CheckResult values{true};
