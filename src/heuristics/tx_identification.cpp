@@ -1133,6 +1133,28 @@ namespace blocksci {
         }
 
         template <bool Explain>
+        static auto checkAddressReuse(const InputRange &inputs, const OutputRange &outputs,
+                                      DetectorChecks<Explain> checks) {
+            // This covers duplicate outputs as well as input and cross-side reuse.
+            std::unordered_map<Address, int> scriptCounts;
+            int maxReuse = 0;
+            for (const auto &i : inputs) {
+                maxReuse = std::max(maxReuse, ++scriptCounts[i.getAddress()]);
+            }
+            for (const auto &o : outputs) {
+                maxReuse = std::max(maxReuse, ++scriptCounts[o.getAddress()]);
+            }
+            constexpr int maxAddressUses = 1;
+            const auto addressUses = [&scriptCounts](const auto &item) {
+                return scriptCounts.at(item.getAddress());
+            };
+            const auto reusedInputsExplainCallback = occurrencesAbove(inputs, maxAddressUses, addressUses);
+            const auto reusedOutputsExplainCallback = occurrencesAbove(outputs, maxAddressUses, addressUses);
+            return checks.atMost(rules::noAddressReuse, maxReuse, maxAddressUses,
+                                 reusedInputsExplainCallback, reusedOutputsExplainCallback);
+        }
+
+        template <bool Explain>
         static auto checkSegwitShare(const InputRange &inputs, DetectorChecks<Explain> checks) {
             int segwitInputCount = 0;
             for (const auto &input : inputs) {
@@ -1216,17 +1238,7 @@ namespace blocksci {
                 return false;
             }
 
-            // This covers duplicate outputs as well as input and cross-side reuse.
-            std::unordered_map<Address, int> scriptCounts;
-            int maxReuse = 0;
-            for (const auto &i : inputs) {
-                maxReuse = std::max(maxReuse, ++scriptCounts[i.getAddress()]);
-            }
-            for (const auto &o : outputs) {
-                maxReuse = std::max(maxReuse, ++scriptCounts[o.getAddress()]);
-            }
-            constexpr int maxAddressUses = 1;
-            if (maxReuse > maxAddressUses) {
+            if (checkAddressReuse(inputs, outputs, checks).shouldStop()) {
                 return false;
             }
 

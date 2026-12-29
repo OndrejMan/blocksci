@@ -108,6 +108,11 @@ class SyntheticJoinMarketRound {
 public:
     blocksci::Transaction transaction;
 
+    void setOutputAddress(uint16_t index, uint32_t addressNum) {
+        auto *outputs = reinterpret_cast<blocksci::Inout *>(rawTx + 1) + roundInputCount;
+        new (&outputs[index]) blocksci::Inout(0, addressNum, blocksci::AddressType::WITNESS_PUBKEYHASH, roundMixAmount);
+    }
+
     explicit SyntheticJoinMarketRound(bool reuseInputAddress)
         : rawTx(new (storage.data()) blocksci::RawTransaction(0, 0, 0, roundInputCount, mixOutputCount)),
           data{rawTx, &version, &hash, spentOutputNums.data(), sequenceNums.data()},
@@ -133,6 +138,7 @@ TEST(JoinMarketCoinJoinTest, AcceptsOneInputAddressPerParticipant) {
     EXPECT_TRUE(blocksci::heuristics::isJoinMarketCoinJoin(round.transaction));
     const auto trace = blocksci::heuristics::explainJoinMarket(round.transaction);
     EXPECT_TRUE(trace.isCoinjoin);
+    EXPECT_TRUE(trace.violations.empty());
     ASSERT_FALSE(trace.rules.empty());
     for (const auto &rule : trace.rules) {
         EXPECT_TRUE(rule.passed) << rule.name;
@@ -145,4 +151,40 @@ TEST(JoinMarketCoinJoinTest, RejectsParticipantsSharingAnInputAddress) {
     SyntheticJoinMarketRound round(true);
 
     EXPECT_FALSE(blocksci::heuristics::isJoinMarketCoinJoin(round.transaction));
+    const auto trace = blocksci::heuristics::explainJoinMarket(round.transaction);
+    const auto failures = failedRules(trace);
+    ASSERT_EQ(failures.size(), 1u);
+    EXPECT_STREQ(failures.front().name, "no_address_reuse");
+    ASSERT_EQ(trace.violations.size(), 2u);
+    for (const auto &item : trace.violations) {
+        EXPECT_STREQ(item.side, "input");
+        EXPECT_EQ(item.occurrences, 2);
+    }
+}
+
+TEST(JoinMarketCoinJoinTest, ReportsEachReusedAddressWithItsOwnCountAcrossBothSides) {
+    SyntheticJoinMarketRound round(true);
+    round.setOutputAddress(1, 0);  // Same address as inputs 0 and 1.
+    round.setOutputAddress(3, roundInputCount + 2);  // Same address as output 2.
+
+    const auto trace = blocksci::heuristics::explainJoinMarket(round.transaction);
+    EXPECT_FALSE(blocksci::heuristics::isJoinMarketCoinJoin(round.transaction));
+    EXPECT_FALSE(trace.isCoinjoin);
+    const auto failures = failedRules(trace);
+    ASSERT_EQ(failures.size(), 1u);
+    EXPECT_STREQ(failures.front().name, "no_address_reuse");
+    EXPECT_EQ(failures.front().observed, 3);
+    ASSERT_EQ(trace.violations.size(), 5u);
+    const auto expectItem = [&](size_t position, const char *side, uint32_t index, int uses) {
+        const auto &item = trace.violations[position];
+        EXPECT_STREQ(item.rule, "no_address_reuse");
+        EXPECT_STREQ(item.side, side);
+        EXPECT_EQ(item.index, index);
+        EXPECT_EQ(item.occurrences, uses);
+    };
+    expectItem(0, "input", 0, 3);
+    expectItem(1, "input", 1, 3);
+    expectItem(2, "output", 1, 3);
+    expectItem(3, "output", 2, 2);
+    expectItem(4, "output", 3, 2);
 }

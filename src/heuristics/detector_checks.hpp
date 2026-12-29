@@ -29,6 +29,7 @@ namespace blocksci {
             inline constexpr char inputsPerMixOutputMin[] = "inputs_per_mix_output_min";
             inline constexpr char inputsPerMixOutputMax[] = "inputs_per_mix_output_max";
             inline constexpr char outputCountMax[] = "output_count_max";
+            inline constexpr char noAddressReuse[] = "no_address_reuse";
             inline constexpr char segwitInputs[] = "segwit_inputs";
         }
 
@@ -39,6 +40,18 @@ namespace blocksci {
                 for (const auto &item : items) {
                     if (violates(item)) {
                         checks.violation(rule, item);
+                    }
+                }
+            };
+        }
+
+        template <typename Range, typename Count>
+        auto occurrencesAbove(Range &items, int maximum, Count count) {
+            return [&items, maximum, count](const auto &checks, const char *rule) {
+                for (const auto &item : items) {
+                    const int occurrences = count(item);
+                    if (occurrences > maximum) {
+                        checks.violation(rule, item, occurrences);
                     }
                 }
             };
