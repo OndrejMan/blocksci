@@ -129,6 +129,12 @@ public:
                 index < mixOutputCount ? roundMixAmount : change);
         }
     }
+
+    void setChange(uint16_t index, int64_t value) {
+        auto *outputs = reinterpret_cast<blocksci::Inout *>(rawTx + 1) + roundInputCount;
+        new (&outputs[mixOutputCount + index]) blocksci::Inout(
+            0, roundInputCount + mixOutputCount + index, blocksci::AddressType::WITNESS_PUBKEYHASH, value);
+    }
 };
 
 }  // namespace
@@ -158,6 +164,34 @@ TEST(JoinMarketCoinJoinTest, ExplainsRepeatedChangeEvenWhenItIsLessFrequentThanT
     EXPECT_STREQ(failure.name, "repeated_change");
     EXPECT_EQ(failure.observed, 4);
     EXPECT_EQ(failure.threshold, 1);
+}
+
+TEST(JoinMarketCoinJoinTest, ReportsEveryRepeatedAndSmallChangeOutput) {
+    SyntheticJoinMarketRound round(true, 5, 4000);
+    round.setChange(2, 1000);
+    round.setChange(3, 9000);
+    round.setChange(4, 9000);
+    const auto trace = blocksci::heuristics::explainJoinMarket(round.transaction);
+    EXPECT_FALSE(trace.isCoinjoin);
+    EXPECT_EQ(trace.isCoinjoin, blocksci::heuristics::isJoinMarketCoinJoin(round.transaction));
+    const auto failures = failedRules(trace);
+    ASSERT_EQ(failures.size(), 3u);
+    EXPECT_STREQ(failures[0].name, "repeated_change");
+    EXPECT_STREQ(failures[1].name, "no_address_reuse");
+    EXPECT_STREQ(failures[2].name, "change_values");
+    EXPECT_TRUE(trace.rules.back().passed);
+    std::vector<uint32_t> repeated, small;
+    for (const auto &item : trace.violations) {
+        if (std::string(item.rule) == "repeated_change") {
+            EXPECT_EQ(item.occurrences, 2);
+            repeated.push_back(item.index);
+        } else if (std::string(item.rule) == "change_values") {
+            EXPECT_LT(item.value, 5000);
+            small.push_back(item.index);
+        }
+    }
+    EXPECT_EQ(repeated, (std::vector<uint32_t>{5, 6, 8, 9}));
+    EXPECT_EQ(small, (std::vector<uint32_t>{5, 6, 7}));
 }
 
 TEST(JoinMarketCoinJoinTest, DistinguishesTiedMixAmountsAndSmallChange) {

@@ -1158,6 +1158,7 @@ namespace blocksci {
 
         template <bool Explain>
         static auto checkChangeOutputs(const OutputRange &outputs, int64_t mixValue, int mixOutputCount,
+                                       const std::unordered_map<int64_t, int> &valueCounts,
                                        DetectorChecks<Explain> checks)
             -> typename DetectorChecks<Explain>::CheckResult {
             constexpr int64_t minimumChange = 5'000;
@@ -1167,6 +1168,15 @@ namespace blocksci {
                 const auto value = output.getValue();
                 if (value == mixValue) {
                     continue;
+                }
+                if constexpr (Explain) {
+                    const int frequency = valueCounts.at(value);
+                    if (frequency > maxJoinMarketChangeFrequency) {
+                        checks.violation(rules::repeatedChange, output, frequency);
+                    }
+                    if (value < minimumChange) {
+                        checks.violation(rules::changeValues, output);
+                    }
                 }
                 if (changeOutputCount == 0 || value < minChange) {
                     minChange = value;
@@ -1289,7 +1299,7 @@ namespace blocksci {
                 if (checks.atLeast(rules::mixValue, mixValue, minimumMixValue).shouldStop()) {
                     return false;
                 }
-                if (checkChangeOutputs(outputs, mixValue, maxCount, checks).shouldStop()) {
+                if (checkChangeOutputs(outputs, mixValue, maxCount, valueCounts, checks).shouldStop()) {
                     return false;
                 }
             }
