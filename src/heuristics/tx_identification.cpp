@@ -1118,25 +1118,19 @@ namespace blocksci {
                 return false;
             }
 
-            // ---------------------------------------------------------
-            // 3. Input / Output sanity checks
-            // ---------------------------------------------------------
             const size_t numIns = inputs.size();
             const size_t numOuts = outputs.size();
+            // Each participant contributes one to five inputs on average.
             const size_t participantCount = static_cast<size_t>(maxCount);
 
-            // Basic structural sanity - JoinMarket needs reasonable input/output counts
-            if (numIns < 2 || numOuts < 3) {  // Minimum for any coinjoin
+            if (numIns < 2 || numOuts < 3) {
                 return false;
             }
 
-            // Each mix output belongs to one participant, who must contribute
-            // at least one input. Allow at most five inputs per mix output on average.
             if (numIns < participantCount || numIns > 5 * participantCount) {
                 return false;
             }
 
-            // Outputs should not exceed twice the number of equal mix outputs
             if (numOuts > (2 * maxCount + 1)) {
                 return false;
             }
@@ -1208,9 +1202,6 @@ namespace blocksci {
                 return false;
             }
 
-            // ---------------------------------------------------------
-            // 7. Script-type cohesion
-            // ---------------------------------------------------------
             int segwitInputCount = 0;
             for (const auto &i : inputs) {
                 if (isSegwitType(i.getType())) {
@@ -1223,9 +1214,6 @@ namespace blocksci {
                 return false;
             }
 
-            // ---------------------------------------------------------
-            // If we got this far, it's a valid JoinMarket CoinJoin
-            // ---------------------------------------------------------
             return true;
         }
 
