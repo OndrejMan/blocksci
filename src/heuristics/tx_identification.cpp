@@ -1159,17 +1159,18 @@ namespace blocksci {
                 return false;
             }
 
+            constexpr int64_t minimumChange = 5'000;
             int changeOutputCount = 0;
+            int64_t minChange = 0;
             for (const auto &o : outputs) {
                 if (o.getValue() != mixValue) {
-                    changeOutputCount++;
-                    if (o.getValue() < 5000) {
-                        return false;
+                    if (changeOutputCount == 0 || o.getValue() < minChange) {
+                        minChange = o.getValue();
                     }
+                    changeOutputCount++;
                 }
             }
-
-            if (changeOutputCount > maxCount) {
+            if ((changeOutputCount && minChange < minimumChange) || changeOutputCount > maxCount) {
                 return false;
             }
 
