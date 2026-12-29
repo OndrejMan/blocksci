@@ -1133,6 +1133,22 @@ namespace blocksci {
         }
 
         template <bool Explain>
+        static auto checkSegwitShare(const InputRange &inputs, DetectorChecks<Explain> checks) {
+            int segwitInputCount = 0;
+            for (const auto &input : inputs) {
+                if (isSegwitType(input.getType())) {
+                    segwitInputCount++;
+                }
+            }
+            constexpr double minimumSegwitShare = 0.3;
+            const double segwitShare = static_cast<double>(segwitInputCount) / inputs.size();
+            const auto nonSegwitInputsExplainCallback = violationsWhere(inputs, [](const Input &input) {
+                return !isSegwitType(input.getType());
+            });
+            return checks.atLeast(rules::segwitInputs, segwitShare, minimumSegwitShare, nonSegwitInputsExplainCallback);
+        }
+
+        template <bool Explain>
         static bool evaluateJoinMarket(const Transaction &tx, DetectorChecks<Explain> checks) {
             if (checkProtocolOverlap(tx, checks).shouldStop()) {
                 return false;
@@ -1226,14 +1242,10 @@ namespace blocksci {
                 return false;
             }
 
-            int segwitInputCount = 0;
-            for (const auto &i : inputs) {
-                if (isSegwitType(i.getType())) {
-                    segwitInputCount++;
-                }
+            if (checkSegwitShare(inputs, checks).shouldStop()) {
+                return false;
             }
-            constexpr double minimumSegwitShare = 0.3;
-            return static_cast<double>(segwitInputCount) / numIns >= minimumSegwitShare && checks.accepted();
+            return checks.accepted();
         }
 
         bool isJoinMarketCoinJoin(const Transaction &tx) {

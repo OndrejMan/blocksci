@@ -23,6 +23,7 @@ namespace blocksci {
             inline constexpr char wasabi2Overlap[] = "wasabi2_overlap";
             inline constexpr char whirlpoolOverlap[] = "whirlpool_overlap";
             inline constexpr char ashigaruOverlap[] = "ashigaru_overlap";
+            inline constexpr char segwitInputs[] = "segwit_inputs";
         }
 
         // Borrow the range until the check runs. Only a failed rule in an explanation iterates it.

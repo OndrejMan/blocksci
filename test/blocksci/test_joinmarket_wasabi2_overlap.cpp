@@ -55,6 +55,11 @@ public:
         }
     }
 
+    void setInputType(uint16_t index, blocksci::AddressType::Enum type) {
+        auto *inputs = reinterpret_cast<blocksci::Inout *>(rawTx + 1);
+        new (&inputs[index]) blocksci::Inout(0, index, type, wasabi2Denomination);
+    }
+
     void setOutput(uint16_t index, blocksci::AddressType::Enum type, int64_t value) {
         auto *outputs = reinterpret_cast<blocksci::Inout *>(rawTx + 1) + participantCount;
         new (&outputs[index]) blocksci::Inout(0, participantCount + index, type, value);
@@ -177,6 +182,35 @@ TEST(JoinMarketCoinJoinTest, ExcludesTransactionsRecognizedAsWasabi2) {
     EXPECT_STREQ(failures.front().name, "wasabi2_overlap");
     EXPECT_FALSE(blocksci::heuristics::isJoinMarketCoinJoin(overlap.transaction));
     EXPECT_FALSE(blocksci::heuristics::isCoinjoinOfGivenType(overlap.transaction, "joinmarket"));
+}
+
+TEST(JoinMarketCoinJoinTest, ReportsNonSegwitInputsOnlyBelowTheMinimumShare) {
+    using namespace blocksci;
+    SyntheticWasabi2JoinMarketOverlap round;
+    // Six of twenty inputs meet the inclusive 30% threshold.
+    for (uint16_t i = 6; i < participantCount; ++i) {
+        round.setInputType(i, AddressType::PUBKEYHASH);
+    }
+    const auto boundary = heuristics::explainJoinMarket(round.transaction);
+    EXPECT_TRUE(heuristics::isJoinMarketCoinJoin(round.transaction));
+    EXPECT_TRUE(boundary.isCoinjoin);
+    EXPECT_TRUE(boundary.violations.empty());
+
+    round.setInputType(5, AddressType::PUBKEYHASH);
+    const auto below = heuristics::explainJoinMarket(round.transaction);
+    EXPECT_FALSE(heuristics::isJoinMarketCoinJoin(round.transaction));
+    EXPECT_FALSE(below.isCoinjoin);
+    const auto failures = failedRules(below);
+    ASSERT_EQ(failures.size(), 1u);
+    EXPECT_STREQ(failures.front().name, "segwit_inputs");
+    EXPECT_EQ(failures.front().observed, 0.25);
+    ASSERT_EQ(below.violations.size(), 15u);
+    for (size_t i = 0; i < below.violations.size(); ++i) {
+        const auto &item = below.violations[i];
+        EXPECT_STREQ(item.rule, "segwit_inputs");
+        EXPECT_STREQ(item.side, "input");
+        EXPECT_EQ(item.index, 5u + i);
+    }
 }
 
 TEST(JoinMarketCoinJoinTest, RejectsWasabi2OnlyMinInputCountOverride) {
