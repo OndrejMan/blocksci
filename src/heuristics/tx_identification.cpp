@@ -1127,7 +1127,7 @@ namespace blocksci {
                 return false;
             }
 
-            if (numOuts > (2 * maxCount + 1)) {
+            if (numOuts > 2 * participantCount + 1) {
                 return false;
             }
 
