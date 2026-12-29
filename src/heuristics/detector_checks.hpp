@@ -24,6 +24,9 @@ namespace blocksci {
             inline constexpr char wasabi2Overlap[] = "wasabi2_overlap";
             inline constexpr char whirlpoolOverlap[] = "whirlpool_overlap";
             inline constexpr char ashigaruOverlap[] = "ashigaru_overlap";
+            inline constexpr char inputsPerMixOutputMin[] = "inputs_per_mix_output_min";
+            inline constexpr char inputsPerMixOutputMax[] = "inputs_per_mix_output_max";
+            inline constexpr char outputCountMax[] = "output_count_max";
             inline constexpr char segwitInputs[] = "segwit_inputs";
         }
 
@@ -94,6 +97,11 @@ namespace blocksci {
             template <typename... OnFailure>
             CheckResult atLeast(const char *name, double value, double minimum, const OnFailure &...onFailure) const {
                 return check(name, value >= minimum, value, ">=", minimum, onFailure...);
+            }
+
+            template <typename... OnFailure>
+            CheckResult atMost(const char *name, double value, double maximum, const OnFailure &...onFailure) const {
+                return check(name, value <= maximum, value, "<=", maximum, onFailure...);
             }
 
             template <typename... OnFailure>

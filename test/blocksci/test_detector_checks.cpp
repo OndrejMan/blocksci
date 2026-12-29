@@ -32,4 +32,15 @@ TEST(DetectorChecksTest, OnlyFailedBulkChecksStopEvaluation) {
     EXPECT_EQ(calls, 1);
     EXPECT_FALSE(explain.accepted());
 }
+
+TEST(DetectorChecksTest, SkipsDependentRulesInOrder) {
+    CoinJoinExplanation trace{};
+    DetectorChecks<true> explain{&trace};
+    explain.skip(rules::inputsPerMixOutputMin, rules::inputsPerMixOutputMax, rules::outputCountMax);
+    EXPECT_TRUE(explain.accepted());
+    ASSERT_EQ(trace.skippedRules.size(), 3u);
+    EXPECT_STREQ(trace.skippedRules[0], "inputs_per_mix_output_min");
+    EXPECT_STREQ(trace.skippedRules[1], "inputs_per_mix_output_max");
+    EXPECT_STREQ(trace.skippedRules[2], "output_count_max");
+}
 }  // namespace

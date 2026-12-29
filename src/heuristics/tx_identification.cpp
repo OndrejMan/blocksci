@@ -1199,13 +1199,16 @@ namespace blocksci {
                 return false;
             }
 
-            const size_t participantCount = static_cast<size_t>(maxCount);
             constexpr int maxAverageInputsPerParticipant = 5;
             constexpr int outputsPerParticipant = 2;
             constexpr int extraOutputAllowance = 1;
-            const size_t inputLimit = maxAverageInputsPerParticipant * participantCount;
-            const size_t outputLimit = outputsPerParticipant * participantCount + extraOutputAllowance;
-            if (numIns < participantCount || numIns > inputLimit || numOuts > outputLimit) {
+            const int inputLimit = maxAverageInputsPerParticipant * maxCount;
+            const int outputLimit = outputsPerParticipant * maxCount + extraOutputAllowance;
+            if (!maxCount) {
+                checks.skip(rules::inputsPerMixOutputMin, rules::inputsPerMixOutputMax, rules::outputCountMax);
+            } else if (checks.atLeast(rules::inputsPerMixOutputMin, numIns, maxCount).shouldStop() ||
+                       checks.atMost(rules::inputsPerMixOutputMax, numIns, inputLimit).shouldStop() ||
+                       checks.atMost(rules::outputCountMax, numOuts, outputLimit).shouldStop()) {
                 return false;
             }
 

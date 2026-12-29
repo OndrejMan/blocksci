@@ -1,4 +1,5 @@
 #include "gtest/gtest.h"
+#include "coinjoin_test_utils.hpp"
 
 #include <blocksci/chain/transaction.hpp>
 #include <blocksci/core/inout.hpp>
@@ -56,6 +57,11 @@ TEST(JoinMarketCoinJoinTest, RejectsFewerInputsThanEqualMixOutputs) {
 
     EXPECT_FALSE(blocksci::heuristics::isJoinMarketCoinJoin(transaction.transaction));
     EXPECT_FALSE(blocksci::heuristics::isCoinjoinOfGivenType(transaction.transaction, "joinmarket"));
+    const auto trace = blocksci::heuristics::explainJoinMarket(transaction.transaction);
+    const auto failures = failedRules(trace);
+    ASSERT_EQ(failures.size(), 1u);
+    EXPECT_FALSE(trace.isCoinjoin);
+    EXPECT_STREQ(failures.front().name, "inputs_per_mix_output_min");
 }
 
 namespace {
