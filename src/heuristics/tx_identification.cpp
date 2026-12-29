@@ -1093,6 +1093,7 @@ namespace blocksci {
                 return false;
             }
 
+            int64_t mixValue = 0;
             int maxCountValues = 0;
             for (const auto &p : valueCounts) {
                 if (p.second > 1 && p.second != maxCount) {
@@ -1100,6 +1101,7 @@ namespace blocksci {
                 }
                 if (p.second == maxCount) {
                     maxCountValues++;
+                    mixValue = p.first;
                 }
             }
 
@@ -1150,15 +1152,8 @@ namespace blocksci {
                 return false;
             }
 
-            int64_t mixValue = 0;
-            for (const auto &p : valueCounts) {
-                if (p.second == maxCount) {
-                    mixValue = p.first;
-                    break;
-                }
-            }
-
-            if (mixValue < 10000) {
+            constexpr int64_t minimumMixValue = 10'000;
+            if (mixValue < minimumMixValue) {
                 return false;
             }
 
