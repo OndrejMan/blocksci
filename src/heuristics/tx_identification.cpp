@@ -13,6 +13,7 @@
 #include <blocksci/chain/transaction.hpp>
 #include <blocksci/heuristics/tx_identification.hpp>
 #include <blocksci/scripts/script_variant.hpp>
+#include "detector_checks.hpp"
 #include "witness_unknown_key.hpp"
 #include <internal/script_view.hpp>
 #include <iostream>
@@ -773,9 +774,11 @@ namespace blocksci {
             return true;
         }
 
-        bool isWasabi2CoinJoin(const Transaction &tx, std::optional<uint64_t> inputCount, bool debug) {
+        template <bool Explain>
+        static bool evaluateWasabi2(const Transaction &tx, std::optional<uint64_t> inputCount, bool debug,
+                                    DetectorChecks<Explain> checks) {
             auto blockHeight = tx.getBlockHeight();
-            if (blockHeight < blocksci::CoinjoinUtils::FirstWasabi2Block) {
+            if (checks.atLeast(rules::firstWasabi2Block, blockHeight, CoinjoinUtils::FirstWasabi2Block).shouldStop()) {
                 return false;
             }
             constexpr uint64_t zkSnacksMinimumInputs = 50;
@@ -789,7 +792,7 @@ namespace blocksci {
                 return false;
             }
 
-            if (tx.inputCount() < inputLimit) {
+            if (checks.atLeast(rules::inputCount, tx.inputCount(), inputLimit).shouldStop()) {
                 if (debug) {
                     std::cout << "Input count: " << tx.inputCount() << std::endl;
                 }
@@ -872,6 +875,10 @@ namespace blocksci {
                 std::cout << "Output count: " << count << ", " << tx.outputCount() * denominationShare << std::endl;
             }
             return count > (tx.outputCount() * denominationShare);
+        }
+
+        bool isWasabi2CoinJoin(const Transaction &tx, std::optional<uint64_t> inputCount, bool debug) {
+            return evaluateWasabi2(tx, inputCount, debug, DetectorChecks<false>{nullptr});
         }
 
         /**

@@ -1,0 +1,44 @@
+#ifndef BLOCKSCI_HEURISTICS_DETECTOR_CHECKS_HPP
+#define BLOCKSCI_HEURISTICS_DETECTOR_CHECKS_HPP
+
+#include <blocksci/heuristics/tx_identification.hpp>
+#include <type_traits>
+
+namespace blocksci {
+    namespace heuristics {
+        namespace rules {
+            inline constexpr char inputCount[] = "input_count";
+
+            inline constexpr char firstWasabi2Block[] = "first_wasabi2_block";
+        }
+
+        // The bulk detector instantiates the same predicates without recording or allocating a trace.
+        template <bool Explain>
+        struct DetectorChecks {
+            struct [[nodiscard]] CheckResult {
+                bool passed;
+
+                constexpr bool shouldStop() const {
+                    return !Explain && !passed;
+                }
+            };
+
+            CoinJoinExplanation *trace;
+
+            template <typename Value>
+            CheckResult check(const char *name, bool passed, Value value, const char *comparison, double limit) const {
+                if constexpr (Explain) {
+                    trace->rules.push_back({name, passed, std::is_same_v<Value, bool>,
+                                            static_cast<double>(value), comparison, limit});
+                }
+                return {passed};
+            }
+
+            CheckResult atLeast(const char *name, double value, double minimum) const {
+                return check(name, value >= minimum, value, ">=", minimum);
+            }
+        };
+    }
+}
+
+#endif
