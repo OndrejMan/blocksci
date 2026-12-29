@@ -1069,8 +1069,11 @@ namespace blocksci {
 
             const auto &inputs = tx.inputs();
             const auto &outputs = tx.outputs();
-
-            if (inputs.size() == 0 || outputs.size() == 0) {
+            const size_t numIns = inputs.size();
+            const size_t numOuts = outputs.size();
+            constexpr size_t minimumInputs = 2;
+            constexpr size_t minimumOutputs = 3;
+            if (numIns < minimumInputs || numOuts < minimumOutputs) {
                 return false;
             }
 
@@ -1118,15 +1121,8 @@ namespace blocksci {
                 return false;
             }
 
-            const size_t numIns = inputs.size();
-            const size_t numOuts = outputs.size();
             // Each participant contributes one to five inputs on average.
             const size_t participantCount = static_cast<size_t>(maxCount);
-
-            if (numIns < 2 || numOuts < 3) {
-                return false;
-            }
-
             if (numIns < participantCount || numIns > 5 * participantCount) {
                 return false;
             }
