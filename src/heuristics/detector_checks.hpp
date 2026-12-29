@@ -13,6 +13,7 @@ namespace blocksci {
             inline constexpr char firstWasabi2Block[] = "first_wasabi2_block";
             inline constexpr char uniqueInputAddresses[] = "unique_input_addresses";
             inline constexpr char uniqueOutputAddresses[] = "unique_output_addresses";
+            inline constexpr char wasabi2Denominations[] = "wasabi2_denominations";
         }
 
         // The bulk detector instantiates the same predicates without recording or allocating a trace.
@@ -47,6 +48,10 @@ namespace blocksci {
 
             CheckResult atLeast(const char *name, double value, double minimum) const {
                 return check(name, value >= minimum, value, ">=", minimum);
+            }
+
+            CheckResult greaterThan(const char *name, double value, double limit) const {
+                return check(name, value > limit, value, ">", limit);
             }
         };
     }

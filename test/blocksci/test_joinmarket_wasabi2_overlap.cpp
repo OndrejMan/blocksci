@@ -54,6 +54,11 @@ public:
                 0, participantCount + index % uniqueOutputs, outputType, wasabi2Denomination);
         }
     }
+
+    void setOutput(uint16_t index, blocksci::AddressType::Enum type, int64_t value) {
+        auto *outputs = reinterpret_cast<blocksci::Inout *>(rawTx + 1) + participantCount;
+        new (&outputs[index]) blocksci::Inout(0, participantCount + index, type, value);
+    }
 };
 
 }  // namespace
@@ -88,6 +93,27 @@ TEST(Wasabi2CoinJoinTest, ExplanationUsesActualTypesAndMinimum) {
     EXPECT_STREQ(minimumFailures.front().name, "input_count");
     EXPECT_EQ(minimumFailures.front().threshold, 50);
     EXPECT_EQ(minimumFailures.front().observed, participantCount);
+}
+
+TEST(Wasabi2CoinJoinTest, ExplainsOrderingAndStrictDenominationShare) {
+    using namespace blocksci;
+    SyntheticWasabi2JoinMarketOverlap round;
+    // At height 900000 exactly 15 out of 20 standard amounts is insufficient.
+    for (uint16_t i = 15; i < participantCount; ++i) {
+        round.setOutput(i, AddressType::WITNESS_PUBKEYHASH, wasabi2Denomination - 1);
+    }
+    const auto boundary = heuristics::explainWasabi2(round.transaction);
+    EXPECT_FALSE(heuristics::isWasabi2CoinJoin(round.transaction));
+    EXPECT_FALSE(boundary.isCoinjoin);
+    ASSERT_FALSE(boundary.rules.empty());
+    EXPECT_STREQ(boundary.rules.back().name, "wasabi2_denominations");
+    EXPECT_STREQ(boundary.rules.back().comparison, ">");
+    EXPECT_EQ(boundary.rules.back().observed, 15);
+    EXPECT_EQ(boundary.rules.back().threshold, 15);
+
+    round.setOutput(15, AddressType::WITNESS_PUBKEYHASH, wasabi2Denomination);
+    EXPECT_TRUE(heuristics::isWasabi2CoinJoin(round.transaction));
+    EXPECT_TRUE(heuristics::explainWasabi2(round.transaction).isCoinjoin);
 }
 
 TEST(JoinMarketCoinJoinTest, ExcludesTransactionsRecognizedAsWasabi2) {

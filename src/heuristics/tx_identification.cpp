@@ -877,7 +877,11 @@ namespace blocksci {
             if (debug) {
                 std::cout << "Output count: " << count << ", " << tx.outputCount() * denominationShare << std::endl;
             }
-            return count > (tx.outputCount() * denominationShare) && checks.accepted();
+            const auto required = tx.outputCount() * denominationShare;
+            if (checks.greaterThan(rules::wasabi2Denominations, count, required).shouldStop()) {
+                return false;
+            }
+            return checks.accepted();
         }
 
         bool isWasabi2CoinJoin(const Transaction &tx, std::optional<uint64_t> inputCount, bool debug) {
