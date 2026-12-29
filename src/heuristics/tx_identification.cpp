@@ -1121,13 +1121,13 @@ namespace blocksci {
                 return false;
             }
 
-            // Each participant contributes one to five inputs on average.
             const size_t participantCount = static_cast<size_t>(maxCount);
-            if (numIns < participantCount || numIns > 5 * participantCount) {
-                return false;
-            }
-
-            if (numOuts > 2 * participantCount + 1) {
+            constexpr int maxAverageInputsPerParticipant = 5;
+            constexpr int outputsPerParticipant = 2;
+            constexpr int extraOutputAllowance = 1;
+            const size_t inputLimit = maxAverageInputsPerParticipant * participantCount;
+            const size_t outputLimit = outputsPerParticipant * participantCount + extraOutputAllowance;
+            if (numIns < participantCount || numIns > inputLimit || numOuts > outputLimit) {
                 return false;
             }
 
