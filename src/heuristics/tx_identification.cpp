@@ -1172,12 +1172,16 @@ namespace blocksci {
                 if (o.getAddress().getType() == AddressType::Enum::NULL_DATA ||
                     o.getType() == AddressType::Enum::NONSTANDARD) {
                     unsupported = true;
-                    break;
+                    if constexpr (!Explain) {
+                        break;
+                    }
+                    checks.violation(rules::unsupportedOutputScript, o);
                 }
                 maxCount = std::max(maxCount, ++valueCounts[o.getValue()]);
             }
             constexpr int minimumMixOutputs = 5;
-            if (unsupported || maxCount < minimumMixOutputs) {
+            if (checks.isFalse(rules::unsupportedOutputScript, unsupported).shouldStop() ||
+                checks.atLeast(rules::mixOutputCount, maxCount, minimumMixOutputs).shouldStop()) {
                 return false;
             }
 

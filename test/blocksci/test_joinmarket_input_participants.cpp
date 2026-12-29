@@ -34,7 +34,8 @@ class SyntheticUnderfundedJoinMarketShape {
 public:
     blocksci::Transaction transaction;
 
-    SyntheticUnderfundedJoinMarketShape()
+    explicit SyntheticUnderfundedJoinMarketShape(
+        blocksci::AddressType::Enum lastOutputType = blocksci::AddressType::WITNESS_PUBKEYHASH)
         : rawTx(new (storage.data()) blocksci::RawTransaction(0, 0, 0, inputCount, mixOutputCount)),
           data{rawTx, &version, &hash, spentOutputNums.data(), sequenceNums.data()},
           transaction(data, 0, 1, 1, access) {
@@ -44,13 +45,33 @@ public:
                 0, index, blocksci::AddressType::WITNESS_PUBKEYHASH, mixDenomination);
         }
         for (uint16_t index = 0; index < mixOutputCount; ++index) {
-            new (&inouts[inputCount + index]) blocksci::Inout(
-                0, inputCount + index, blocksci::AddressType::WITNESS_PUBKEYHASH, mixDenomination);
+            const auto type =
+                index + 1 == mixOutputCount ? lastOutputType : blocksci::AddressType::WITNESS_PUBKEYHASH;
+            new (&inouts[inputCount + index]) blocksci::Inout(0, inputCount + index, type, mixDenomination);
         }
     }
 };
 
 }  // namespace
+
+TEST(JoinMarketCoinJoinTest, ReportsUnsupportedScriptsAndInsufficientInputs) {
+    for (auto type : {blocksci::AddressType::NULL_DATA, blocksci::AddressType::NONSTANDARD}) {
+        SyntheticUnderfundedJoinMarketShape round(type);
+        EXPECT_FALSE(blocksci::heuristics::isJoinMarketCoinJoin(round.transaction));
+        const auto trace = blocksci::heuristics::explainJoinMarket(round.transaction);
+        EXPECT_FALSE(trace.isCoinjoin);
+        const auto failures = failedRules(trace);
+        ASSERT_EQ(failures.size(), 2u);
+        const auto &failure = failures.front();
+        EXPECT_STREQ(failures[1].name, "inputs_per_mix_output_min");
+        EXPECT_STREQ(failure.name, "unsupported_output_script");
+        EXPECT_FALSE(failure.passed);
+        EXPECT_TRUE(failure.isBoolean);
+        EXPECT_EQ(failure.observed, 1);
+        EXPECT_STREQ(failure.comparison, "==");
+        EXPECT_EQ(failure.threshold, 0);
+    }
+}
 
 TEST(JoinMarketCoinJoinTest, RejectsFewerInputsThanEqualMixOutputs) {
     SyntheticUnderfundedJoinMarketShape transaction;

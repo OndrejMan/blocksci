@@ -24,6 +24,8 @@ namespace blocksci {
             inline constexpr char wasabi2Overlap[] = "wasabi2_overlap";
             inline constexpr char whirlpoolOverlap[] = "whirlpool_overlap";
             inline constexpr char ashigaruOverlap[] = "ashigaru_overlap";
+            inline constexpr char unsupportedOutputScript[] = "unsupported_output_script";
+            inline constexpr char mixOutputCount[] = "mix_output_count";
             inline constexpr char inputsPerMixOutputMin[] = "inputs_per_mix_output_min";
             inline constexpr char inputsPerMixOutputMax[] = "inputs_per_mix_output_max";
             inline constexpr char outputCountMax[] = "output_count_max";
