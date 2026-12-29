@@ -1121,36 +1121,17 @@ namespace blocksci {
                 return false;
             }
 
-            // ---------------------------------------------------------
-            // 4. Address reuse filter
-            // ---------------------------------------------------------
+            // This covers duplicate outputs as well as input and cross-side reuse.
             std::unordered_map<Address, int> scriptCounts;
-            for (const auto &i : inputs) {
-                scriptCounts[i.getAddress()]++;
-            }
-            for (const auto &o : outputs) {
-                scriptCounts[o.getAddress()]++;
-            }
-
             int maxReuse = 0;
-            for (const auto &p : scriptCounts) {
-                if (p.second > maxReuse) {
-                    maxReuse = p.second;
-                }
+            for (const auto &i : inputs) {
+                maxReuse = std::max(maxReuse, ++scriptCounts[i.getAddress()]);
             }
-
-            if (maxReuse > 1) {
-                return false;
-            }
-
-            // ---------------------------------------------------------
-            // 5. Output uniqueness sanity
-            // ---------------------------------------------------------
-            std::unordered_set<Address> uniqueOutputs;
             for (const auto &o : outputs) {
-                uniqueOutputs.insert(o.getAddress());
+                maxReuse = std::max(maxReuse, ++scriptCounts[o.getAddress()]);
             }
-            if (uniqueOutputs.size() != numOuts) {
+            constexpr int maxAddressUses = 1;
+            if (maxReuse > maxAddressUses) {
                 return false;
             }
 
