@@ -1093,19 +1093,21 @@ namespace blocksci {
                 return false;
             }
 
+            // Report the largest secondary frequency regardless of hash iteration order.
             int64_t mixValue = 0;
             int maxCountValues = 0;
+            int maxChangeCount = 0;
             for (const auto &p : valueCounts) {
-                if (p.second > 1 && p.second != maxCount) {
-                    return false;
-                }
                 if (p.second == maxCount) {
                     maxCountValues++;
                     mixValue = p.first;
+                } else {
+                    maxChangeCount = std::max(maxChangeCount, p.second);
                 }
             }
-
-            if (maxCountValues != 1) {
+            constexpr int requiredMixValues = 1;
+            constexpr int maxJoinMarketChangeFrequency = 1;
+            if (maxCountValues != requiredMixValues || maxChangeCount > maxJoinMarketChangeFrequency) {
                 return false;
             }
 
