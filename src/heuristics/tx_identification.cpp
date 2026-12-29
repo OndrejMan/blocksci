@@ -1249,8 +1249,19 @@ namespace blocksci {
                     maxChangeCount = std::max(maxChangeCount, p.second);
                 }
             }
+            const auto tiedOutputsExplainCallback = violationsWhere(outputs, [&](const Output &output) {
+                return valueCounts.at(output.getValue()) == maxCount;
+            }, maxCount);
+            const auto skipDependentRulesExplainCallback =
+                skipRules(rules::repeatedChange, rules::mixValue, rules::changeValues, rules::changeOutputCount);
             constexpr int requiredMixValues = 1;
-            if (maxCountValues != requiredMixValues ||
+            const auto uniqueMix = checks.equalTo(rules::uniqueMixValue, maxCountValues, requiredMixValues,
+                                                  tiedOutputsExplainCallback, skipDependentRulesExplainCallback);
+            if (uniqueMix.shouldStop()) {
+                return false;
+            }
+
+            if (uniqueMix.passed &&
                 checks.atMost(rules::repeatedChange, maxChangeCount, maxJoinMarketChangeFrequency).shouldStop()) {
                 return false;
             }
@@ -1272,12 +1283,14 @@ namespace blocksci {
                 return false;
             }
 
-            constexpr int64_t minimumMixValue = 10'000;
-            if (checks.atLeast(rules::mixValue, mixValue, minimumMixValue).shouldStop()) {
-                return false;
-            }
-            if (checkChangeOutputs(outputs, mixValue, maxCount, checks).shouldStop()) {
-                return false;
+            if (uniqueMix.passed) {
+                constexpr int64_t minimumMixValue = 10'000;
+                if (checks.atLeast(rules::mixValue, mixValue, minimumMixValue).shouldStop()) {
+                    return false;
+                }
+                if (checkChangeOutputs(outputs, mixValue, maxCount, checks).shouldStop()) {
+                    return false;
+                }
             }
 
             if (!numIns) {

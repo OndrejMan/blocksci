@@ -160,12 +160,37 @@ TEST(JoinMarketCoinJoinTest, ExplainsRepeatedChangeEvenWhenItIsLessFrequentThanT
     EXPECT_EQ(failure.threshold, 1);
 }
 
-TEST(JoinMarketCoinJoinTest, ExplainsSmallChange) {
+TEST(JoinMarketCoinJoinTest, DistinguishesTiedMixAmountsAndSmallChange) {
+    SyntheticJoinMarketRound tie(true, mixOutputCount);
     SyntheticJoinMarketRound small(false, 1, 4999);
+    const auto tied = blocksci::heuristics::explainJoinMarket(tie.transaction);
     const auto dust = blocksci::heuristics::explainJoinMarket(small.transaction);
+    const auto tieFailures = failedRules(tied);
     const auto dustFailures = failedRules(dust);
+    ASSERT_EQ(tieFailures.size(), 2u);
     ASSERT_EQ(dustFailures.size(), 1u);
+    EXPECT_FALSE(tied.isCoinjoin);
+    EXPECT_FALSE(blocksci::heuristics::isJoinMarketCoinJoin(tie.transaction));
     EXPECT_FALSE(dust.isCoinjoin);
+    EXPECT_STREQ(tieFailures[0].name, "unique_mix_value");
+    EXPECT_FALSE(tieFailures[0].isBoolean);
+    EXPECT_EQ(tieFailures[0].observed, 2);
+    EXPECT_STREQ(tieFailures[0].comparison, "==");
+    EXPECT_EQ(tieFailures[0].threshold, 1);
+    EXPECT_STREQ(tieFailures[1].name, "no_address_reuse");
+    EXPECT_EQ(std::vector<std::string>(tied.skippedRules.begin(), tied.skippedRules.end()),
+              (std::vector<std::string>{"repeated_change", "mix_value", "change_values", "change_output_count"}));
+    size_t tiedOutputs = 0;
+    for (const auto &item : tied.violations) {
+        if (std::string(item.rule) == "unique_mix_value") {
+            EXPECT_STREQ(item.side, "output");
+            EXPECT_EQ(item.index, tiedOutputs);
+            EXPECT_EQ(item.occurrences, mixOutputCount);
+            ++tiedOutputs;
+        }
+    }
+    EXPECT_EQ(tiedOutputs, 2u * mixOutputCount);
+    EXPECT_TRUE(dust.skippedRules.empty());
     EXPECT_STREQ(dustFailures.front().name, "change_values");
 }
 

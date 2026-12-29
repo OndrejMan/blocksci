@@ -26,6 +26,7 @@ namespace blocksci {
             inline constexpr char ashigaruOverlap[] = "ashigaru_overlap";
             inline constexpr char unsupportedOutputScript[] = "unsupported_output_script";
             inline constexpr char mixOutputCount[] = "mix_output_count";
+            inline constexpr char uniqueMixValue[] = "unique_mix_value";
             inline constexpr char repeatedChange[] = "repeated_change";
             inline constexpr char inputsPerMixOutputMin[] = "inputs_per_mix_output_min";
             inline constexpr char inputsPerMixOutputMax[] = "inputs_per_mix_output_max";
@@ -39,13 +40,20 @@ namespace blocksci {
 
         // Borrow the range until the check runs. Only a failed rule in an explanation iterates it.
         template <typename Range, typename Predicate>
-        auto violationsWhere(Range &items, Predicate violates) {
-            return [&items, violates](const auto &checks, const char *rule) {
+        auto violationsWhere(Range &items, Predicate violates, int occurrences = 0) {
+            return [&items, violates, occurrences](const auto &checks, const char *rule) {
                 for (const auto &item : items) {
                     if (violates(item)) {
-                        checks.violation(rule, item);
+                        checks.violation(rule, item, occurrences);
                     }
                 }
+            };
+        }
+
+        template <typename... Names>
+        auto skipRules(Names... names) {
+            return [names...](const auto &checks, const char *) {
+                checks.skip(names...);
             };
         }
 
@@ -136,6 +144,11 @@ namespace blocksci {
             template <typename... OnFailure>
             CheckResult isFalse(const char *name, bool condition, const OnFailure &...onFailure) const {
                 return check(name, !condition, condition, "==", false, onFailure...);
+            }
+
+            template <typename... OnFailure>
+            CheckResult equalTo(const char *name, int value, int expected, const OnFailure &...onFailure) const {
+                return check(name, value == expected, value, "==", expected, onFailure...);
             }
         };
     }
