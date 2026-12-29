@@ -1111,7 +1111,8 @@ namespace blocksci {
         }
 
         bool isJoinMarketCoinJoin(const Transaction &tx) {
-            if (isWasabi1CoinJoin(tx) || isWasabi2CoinJoin(tx) || isWhirlpoolCoinJoin(tx) || isAshigaruCoinJoin(tx)) {
+            if (isWasabi1CoinJoin(tx) || isWasabi2CoinJoin(tx) ||
+                (tx.outputCount() && isWhirlpoolCoinJoin(tx)) || (tx.outputCount() && isAshigaruCoinJoin(tx))) {
                 return false;
             }
 
