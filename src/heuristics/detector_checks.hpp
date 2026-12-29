@@ -18,6 +18,11 @@ namespace blocksci {
             inline constexpr char outputValuesDescending[] = "output_values_descending";
             inline constexpr char uniqueOutputAddresses[] = "unique_output_addresses";
             inline constexpr char wasabi2Denominations[] = "wasabi2_denominations";
+
+            inline constexpr char wasabi1Overlap[] = "wasabi1_overlap";
+            inline constexpr char wasabi2Overlap[] = "wasabi2_overlap";
+            inline constexpr char whirlpoolOverlap[] = "whirlpool_overlap";
+            inline constexpr char ashigaruOverlap[] = "ashigaru_overlap";
         }
 
         // Borrow the range until the check runs. Only a failed rule in an explanation iterates it.
@@ -90,6 +95,11 @@ namespace blocksci {
             template <typename... OnFailure>
             CheckResult isTrue(const char *name, bool condition, const OnFailure &...onFailure) const {
                 return check(name, condition, condition, "==", true, onFailure...);
+            }
+
+            template <typename... OnFailure>
+            CheckResult isFalse(const char *name, bool condition, const OnFailure &...onFailure) const {
+                return check(name, !condition, condition, "==", false, onFailure...);
             }
         };
     }

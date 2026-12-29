@@ -170,6 +170,11 @@ TEST(JoinMarketCoinJoinTest, ExcludesTransactionsRecognizedAsWasabi2) {
     SyntheticWasabi2JoinMarketOverlap overlap;
 
     ASSERT_TRUE(blocksci::heuristics::isWasabi2CoinJoin(overlap.transaction));
+    const auto trace = blocksci::heuristics::explainJoinMarket(overlap.transaction);
+    const auto failures = failedRules(trace);
+    ASSERT_EQ(failures.size(), 1u);
+    EXPECT_FALSE(trace.isCoinjoin);
+    EXPECT_STREQ(failures.front().name, "wasabi2_overlap");
     EXPECT_FALSE(blocksci::heuristics::isJoinMarketCoinJoin(overlap.transaction));
     EXPECT_FALSE(blocksci::heuristics::isCoinjoinOfGivenType(overlap.transaction, "joinmarket"));
 }

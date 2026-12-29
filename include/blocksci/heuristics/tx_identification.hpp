@@ -58,6 +58,7 @@ namespace blocksci {
             std::vector<CoinJoinViolation> violations;
         };
 
+        CoinJoinExplanation BLOCKSCI_EXPORT explainJoinMarket(const Transaction &tx);
         CoinJoinExplanation BLOCKSCI_EXPORT explainWasabi2(
             const Transaction &tx, std::optional<uint64_t> inputCount = std::nullopt);
 

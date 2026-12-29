@@ -1110,9 +1110,31 @@ namespace blocksci {
                    type == AddressType::Enum::WITNESS_TAPROOT || type == AddressType::Enum::MULTISIG;
         }
 
-        bool isJoinMarketCoinJoin(const Transaction &tx) {
-            if (isWasabi1CoinJoin(tx) || isWasabi2CoinJoin(tx) ||
-                (tx.outputCount() && isWhirlpoolCoinJoin(tx)) || (tx.outputCount() && isAshigaruCoinJoin(tx))) {
+        template <bool Explain>
+        static auto checkProtocolOverlap(const Transaction &tx, DetectorChecks<Explain> checks)
+            -> typename DetectorChecks<Explain>::CheckResult {
+            const auto noWasabi1 = checks.isFalse(rules::wasabi1Overlap, isWasabi1CoinJoin(tx));
+            if (noWasabi1.shouldStop()) {
+                return noWasabi1;
+            }
+            const auto noWasabi2 = checks.isFalse(rules::wasabi2Overlap, isWasabi2CoinJoin(tx));
+            if (noWasabi2.shouldStop()) {
+                return noWasabi2;
+            }
+
+            // Both pool detectors read the first output.
+            const bool hasOutputs = tx.outputCount() != 0;
+            const auto noWhirlpool = checks.isFalse(rules::whirlpoolOverlap, hasOutputs && isWhirlpoolCoinJoin(tx));
+            if (noWhirlpool.shouldStop()) {
+                return noWhirlpool;
+            }
+            const auto noAshigaru = checks.isFalse(rules::ashigaruOverlap, hasOutputs && isAshigaruCoinJoin(tx));
+            return {noWasabi1.passed && noWasabi2.passed && noWhirlpool.passed && noAshigaru.passed};
+        }
+
+        template <bool Explain>
+        static bool evaluateJoinMarket(const Transaction &tx, DetectorChecks<Explain> checks) {
+            if (checkProtocolOverlap(tx, checks).shouldStop()) {
                 return false;
             }
 
@@ -1211,7 +1233,17 @@ namespace blocksci {
                 }
             }
             constexpr double minimumSegwitShare = 0.3;
-            return static_cast<double>(segwitInputCount) / numIns >= minimumSegwitShare;
+            return static_cast<double>(segwitInputCount) / numIns >= minimumSegwitShare && checks.accepted();
+        }
+
+        bool isJoinMarketCoinJoin(const Transaction &tx) {
+            return evaluateJoinMarket(tx, DetectorChecks<false>{nullptr});
+        }
+
+        CoinJoinExplanation explainJoinMarket(const Transaction &tx) {
+            CoinJoinExplanation trace{};
+            trace.isCoinjoin = evaluateJoinMarket(tx, DetectorChecks<true>{&trace});
+            return trace;
         }
 
         ConsolidationType getConsolidationType(const Transaction &tx, double inputOutputRatio) {

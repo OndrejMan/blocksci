@@ -104,6 +104,12 @@ TEST(JoinMarketCoinJoinTest, AcceptsOneInputAddressPerParticipant) {
     SyntheticJoinMarketRound round(false);
 
     EXPECT_TRUE(blocksci::heuristics::isJoinMarketCoinJoin(round.transaction));
+    const auto trace = blocksci::heuristics::explainJoinMarket(round.transaction);
+    EXPECT_TRUE(trace.isCoinjoin);
+    ASSERT_FALSE(trace.rules.empty());
+    for (const auto &rule : trace.rules) {
+        EXPECT_TRUE(rule.passed) << rule.name;
+    }
 }
 
 // Two inputs from one address leave fewer unique input addresses than participants. The
