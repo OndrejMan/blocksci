@@ -778,7 +778,10 @@ namespace blocksci {
             if (blockHeight < blocksci::CoinjoinUtils::FirstWasabi2Block) {
                 return false;
             }
-            auto inputLimit = blockHeight < blocksci::CoinjoinUtils::FirstPostZkSNACKsBlock ? 50 : 20;
+            constexpr uint64_t zkSnacksMinimumInputs = 50;
+            constexpr uint64_t postZkSnacksMinimumInputs = 20;
+            const bool early = blockHeight < CoinjoinUtils::FirstPostZkSNACKsBlock;
+            const auto inputLimit = early ? zkSnacksMinimumInputs : postZkSnacksMinimumInputs;
             if (!checkWasabiAddressTypes(tx.inputs(), debug, "Input")) {
                 return false;
             }
@@ -863,7 +866,9 @@ namespace blocksci {
                 return false;
             }
 
-            const auto denominationShare = blockHeight < blocksci::CoinjoinUtils::FirstPostZkSNACKsBlock ? 0.8 : 0.75;
+            constexpr double zkSnacksDenominationShare = 0.8;
+            constexpr double postZkSnacksDenominationShare = 0.75;
+            const auto denominationShare = early ? zkSnacksDenominationShare : postZkSnacksDenominationShare;
             if (debug) {
                 std::cout << "Output count: " << count << ", " << tx.outputCount() * denominationShare << std::endl;
             }
