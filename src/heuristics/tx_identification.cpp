@@ -758,13 +758,7 @@ namespace blocksci {
             return _isWasabi1PostStaticCoordinator(tx);
         }
 
-        /**
-         * Wasabi2 CoinJoin detection heuristic.
-         * Ported from Dumplings
-         */
         bool isWasabi2CoinJoin(const Transaction &tx, std::optional<uint64_t> inputCount, bool debug) {
-            // first ww2 coinjoin block
-
             auto blockHeight = tx.getBlockHeight();
             if (blockHeight < blocksci::CoinjoinUtils::FirstWasabi2Block) {
                 return false;
@@ -799,7 +793,6 @@ namespace blocksci {
                 return false;
             }
 
-            // Inputs are ordered descending and there are more than 3 input addresses.
             long long prev_input_value = -1;
             std::unordered_set<Address> usedAddresses;
             std::unordered_set<std::string> usedWitnessUnknownAddresses;
@@ -835,7 +828,6 @@ namespace blocksci {
             usedAddresses.clear();
             usedWitnessUnknownAddresses.clear();
 
-            // Outputs are ordered descending + there are more than 80% of outputs that are WW2 denominations
             long long prev_output_value = -1;
             int count = 0;
             for (const auto &output : tx.outputs()) {
