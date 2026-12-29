@@ -29,6 +29,13 @@ using namespace blocksci;
 
 using json = nlohmann::json;
 
+namespace {
+constexpr const char *subsetDetector = "definite";
+constexpr int64_t subsetMinBaseFee = 5000;
+constexpr double subsetPercentageFee = 0.00004;
+constexpr size_t subsetMaxDepth = 200000;
+}  // namespace
+
 void warnSubsetMatchingDeprecated() {
     if (PyErr_WarnEx(PyExc_DeprecationWarning,
                      "scan_coinjoins_by_subset_matching is deprecated: its input-subset backtracking is exponential "
@@ -373,6 +380,17 @@ void init_coinjoin_module(py::class_<Blockchain> &cl) {
             "Filter all transaction-level CoinJoin heuristic matches without linked-transaction reduction",
             pybind11::arg("start"), pybind11::arg("stop"), pybind11::arg("coinjoin_type"),
             pybind11::arg("min_input_count") = std::nullopt)
+        .def_static(
+            "subset_matching_defaults",
+            []() {
+                py::dict defaults;
+                defaults["detector"] = subsetDetector;
+                defaults["min_base_fee"] = subsetMinBaseFee;
+                defaults["percentage_fee"] = subsetPercentageFee;
+                defaults["max_depth"] = subsetMaxDepth;
+                return defaults;
+            },
+            "Return the default options of scan_coinjoins_by_subset_matching in this build.")
         .def(
             "scan_coinjoins_by_subset_matching",
             [](Blockchain &chain, BlockHeight start, BlockHeight stop, std::string detector, int64_t minBaseFee,
@@ -410,9 +428,9 @@ void init_coinjoin_module(py::class_<Blockchain> &cl) {
             "Scan the range with the input-subset-matching coinjoin detector. Not protocol-specific: the "
             "\"possible\" and \"definite\" detectors match any transaction with equal-value outputs fundable by "
             "distinct input subsets. Returns (detected, skipped); skipped are searches that hit max_depth.",
-            pybind11::arg("start"), pybind11::arg("stop"), pybind11::arg("detector") = "definite",
-            pybind11::arg("min_base_fee") = 5000, pybind11::arg("percentage_fee") = 0.00004,
-            pybind11::arg("max_depth") = 200000)
+            pybind11::arg("start"), pybind11::arg("stop"), pybind11::arg("detector") = subsetDetector,
+            pybind11::arg("min_base_fee") = subsetMinBaseFee, pybind11::arg("percentage_fee") = subsetPercentageFee,
+            pybind11::arg("max_depth") = subsetMaxDepth)
         .def(
             "classify_coinjoin_mix_events",
             [](Blockchain &, const std::vector<Transaction> &coinjoinTxes) {
