@@ -782,15 +782,8 @@ namespace blocksci {
             if (!checkWasabiAddressTypes(tx.inputs(), debug, "Input")) {
                 return false;
             }
-            for (const auto &output : tx.outputs()) {
-                if (output.getType() != AddressType::Enum::WITNESS_PUBKEYHASH &&
-                    output.getType() != AddressType::Enum::WITNESS_TAPROOT &&
-                    output.getType() != AddressType::Enum::WITNESS_UNKNOWN) {
-                    if (debug) {
-                        std::cout << "Output type: " << output.getType() << std::endl;
-                    }
-                    return false;
-                }
+            if (!checkWasabiAddressTypes(tx.outputs(), debug, "Output")) {
+                return false;
             }
 
             if ((inputCount.has_value() && tx.inputCount() < inputCount.value()) ||
