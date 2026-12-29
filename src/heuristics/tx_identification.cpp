@@ -1204,13 +1204,8 @@ namespace blocksci {
                     segwitInputCount++;
                 }
             }
-
-            double segwitFraction = static_cast<double>(segwitInputCount) / numIns;
-            if (segwitFraction < 0.3) {
-                return false;
-            }
-
-            return true;
+            constexpr double minimumSegwitShare = 0.3;
+            return static_cast<double>(segwitInputCount) / numIns >= minimumSegwitShare;
         }
 
         ConsolidationType getConsolidationType(const Transaction &tx, double inputOutputRatio) {
