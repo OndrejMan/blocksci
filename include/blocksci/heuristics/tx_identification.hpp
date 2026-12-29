@@ -48,6 +48,9 @@ namespace blocksci {
             std::vector<CoinJoinRule> rules;
         };
 
+        CoinJoinExplanation BLOCKSCI_EXPORT explainWasabi2(
+            const Transaction &tx, std::optional<uint64_t> inputCount = std::nullopt);
+
         /* Heuristic to find change addresses based on a change in address type.
          @return True if the transaction has one input type and only one output of that same type
          */

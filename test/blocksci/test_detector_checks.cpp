@@ -23,5 +23,6 @@ TEST(DetectorChecksTest, OnlyFailedBulkChecksStopEvaluation) {
     const auto explainFail = explain.atLeast(rules::inputCount, 3, 5);
     EXPECT_FALSE(explainFail.passed);
     EXPECT_FALSE(explainFail.shouldStop());
+    EXPECT_FALSE(explain.accepted());
 }
 }  // namespace

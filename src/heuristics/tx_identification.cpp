@@ -874,11 +874,17 @@ namespace blocksci {
             if (debug) {
                 std::cout << "Output count: " << count << ", " << tx.outputCount() * denominationShare << std::endl;
             }
-            return count > (tx.outputCount() * denominationShare);
+            return count > (tx.outputCount() * denominationShare) && checks.accepted();
         }
 
         bool isWasabi2CoinJoin(const Transaction &tx, std::optional<uint64_t> inputCount, bool debug) {
             return evaluateWasabi2(tx, inputCount, debug, DetectorChecks<false>{nullptr});
+        }
+
+        CoinJoinExplanation explainWasabi2(const Transaction &tx, std::optional<uint64_t> inputCount) {
+            CoinJoinExplanation trace{};
+            trace.isCoinjoin = evaluateWasabi2(tx, inputCount, false, DetectorChecks<true>{&trace});
+            return trace;
         }
 
         /**

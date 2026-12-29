@@ -1,4 +1,5 @@
 #include "gtest/gtest.h"
+#include "coinjoin_test_utils.hpp"
 
 #include <blocksci/chain/transaction.hpp>
 #include <blocksci/core/inout.hpp>
@@ -68,6 +69,25 @@ TEST(Wasabi2CoinJoinTest, AcceptsTaprootAndStillRejectsP2WSH) {
     EXPECT_FALSE(blocksci::heuristics::isWasabi2CoinJoin(p2wshInput.transaction));
     EXPECT_FALSE(blocksci::heuristics::isWasabi2CoinJoin(p2wshOutput.transaction));
     EXPECT_FALSE(blocksci::heuristics::isWasabi2CoinJoin(reused.transaction));
+}
+
+TEST(Wasabi2CoinJoinTest, ExplanationUsesActualTypesAndMinimum) {
+    using namespace blocksci;
+    SyntheticWasabi2JoinMarketOverlap good;
+    const auto pass = heuristics::explainWasabi2(good.transaction);
+    EXPECT_TRUE(pass.isCoinjoin);
+    EXPECT_EQ(pass.isCoinjoin, heuristics::isWasabi2CoinJoin(good.transaction));
+    for (const auto &rule : pass.rules) {
+        EXPECT_TRUE(rule.passed) << rule.name;
+    }
+
+    const auto highMinimum = heuristics::explainWasabi2(good.transaction, 50);
+    const auto minimumFailures = failedRules(highMinimum);
+    ASSERT_EQ(minimumFailures.size(), 1u);
+    EXPECT_FALSE(highMinimum.isCoinjoin);
+    EXPECT_STREQ(minimumFailures.front().name, "input_count");
+    EXPECT_EQ(minimumFailures.front().threshold, 50);
+    EXPECT_EQ(minimumFailures.front().observed, participantCount);
 }
 
 TEST(JoinMarketCoinJoinTest, ExcludesTransactionsRecognizedAsWasabi2) {

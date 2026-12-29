@@ -1,6 +1,7 @@
 #ifndef BLOCKSCI_HEURISTICS_DETECTOR_CHECKS_HPP
 #define BLOCKSCI_HEURISTICS_DETECTOR_CHECKS_HPP
 
+#include <algorithm>
 #include <blocksci/heuristics/tx_identification.hpp>
 #include <type_traits>
 
@@ -32,6 +33,14 @@ namespace blocksci {
                                             static_cast<double>(value), comparison, limit});
                 }
                 return {passed};
+            }
+
+            bool accepted() const {
+                if constexpr (Explain) {
+                    return std::all_of(trace->rules.begin(), trace->rules.end(),
+                                       [](const CoinJoinRule &rule) { return rule.passed; });
+                }
+                return true;
             }
 
             CheckResult atLeast(const char *name, double value, double minimum) const {
