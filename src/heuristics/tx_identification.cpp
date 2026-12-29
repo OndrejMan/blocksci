@@ -781,7 +781,7 @@ namespace blocksci {
             constexpr uint64_t zkSnacksMinimumInputs = 50;
             constexpr uint64_t postZkSnacksMinimumInputs = 20;
             const bool early = blockHeight < CoinjoinUtils::FirstPostZkSNACKsBlock;
-            const auto inputLimit = early ? zkSnacksMinimumInputs : postZkSnacksMinimumInputs;
+            const auto inputLimit = inputCount.value_or(early ? zkSnacksMinimumInputs : postZkSnacksMinimumInputs);
             if (!checkWasabiAddressTypes(tx.inputs(), debug, "Input")) {
                 return false;
             }
@@ -789,8 +789,7 @@ namespace blocksci {
                 return false;
             }
 
-            if ((inputCount.has_value() && tx.inputCount() < inputCount.value()) ||
-                (!inputCount.has_value() && tx.inputCount() < inputLimit)) {
+            if (tx.inputCount() < inputLimit) {
                 if (debug) {
                     std::cout << "Input count: " << tx.inputCount() << std::endl;
                 }
