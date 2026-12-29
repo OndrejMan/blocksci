@@ -1154,6 +1154,8 @@ namespace blocksci {
                                  reusedInputsExplainCallback, reusedOutputsExplainCallback);
         }
 
+        constexpr int maxJoinMarketChangeFrequency = 1;
+
         template <bool Explain>
         static auto checkSegwitShare(const InputRange &inputs, DetectorChecks<Explain> checks) {
             int segwitInputCount = 0;
@@ -1220,8 +1222,8 @@ namespace blocksci {
                 }
             }
             constexpr int requiredMixValues = 1;
-            constexpr int maxJoinMarketChangeFrequency = 1;
-            if (maxCountValues != requiredMixValues || maxChangeCount > maxJoinMarketChangeFrequency) {
+            if (maxCountValues != requiredMixValues ||
+                checks.atMost(rules::repeatedChange, maxChangeCount, maxJoinMarketChangeFrequency).shouldStop()) {
                 return false;
             }
 

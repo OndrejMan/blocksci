@@ -95,7 +95,7 @@ constexpr int64_t roundMixAmount = 1'500'000;
 // `reuseInputAddress` makes the second input spend from the first input's address.
 class SyntheticJoinMarketRound {
     alignas(std::max_align_t) std::array<
-        std::byte, sizeof(blocksci::RawTransaction) + (roundInputCount + mixOutputCount) * sizeof(blocksci::Inout)>
+        std::byte, sizeof(blocksci::RawTransaction) + (roundInputCount + 2 * mixOutputCount) * sizeof(blocksci::Inout)>
         storage{};
     std::array<uint16_t, roundInputCount> spentOutputNums{};
     std::array<uint32_t, roundInputCount> sequenceNums{};
@@ -113,8 +113,8 @@ public:
         new (&outputs[index]) blocksci::Inout(0, addressNum, blocksci::AddressType::WITNESS_PUBKEYHASH, roundMixAmount);
     }
 
-    explicit SyntheticJoinMarketRound(bool reuseInputAddress)
-        : rawTx(new (storage.data()) blocksci::RawTransaction(0, 0, 0, roundInputCount, mixOutputCount)),
+    explicit SyntheticJoinMarketRound(bool reuseInputAddress, uint16_t changeCount = 0, int64_t change = 1'500'100)
+        : rawTx(new (storage.data()) blocksci::RawTransaction(0, 0, 0, roundInputCount, mixOutputCount + changeCount)),
           data{rawTx, &version, &hash, spentOutputNums.data(), sequenceNums.data()},
           transaction(data, 0, 1, 1, access) {
         auto *inouts = reinterpret_cast<blocksci::Inout *>(rawTx + 1);
@@ -123,9 +123,10 @@ public:
             new (&inouts[index]) blocksci::Inout(
                 0, addressNum, blocksci::AddressType::WITNESS_PUBKEYHASH, roundMixAmount);
         }
-        for (uint16_t index = 0; index < mixOutputCount; ++index) {
+        for (uint16_t index = 0; index < mixOutputCount + changeCount; ++index) {
             new (&inouts[roundInputCount + index]) blocksci::Inout(
-                0, roundInputCount + index, blocksci::AddressType::WITNESS_PUBKEYHASH, roundMixAmount);
+                0, roundInputCount + index, blocksci::AddressType::WITNESS_PUBKEYHASH,
+                index < mixOutputCount ? roundMixAmount : change);
         }
     }
 };
@@ -143,6 +144,20 @@ TEST(JoinMarketCoinJoinTest, AcceptsOneInputAddressPerParticipant) {
     for (const auto &rule : trace.rules) {
         EXPECT_TRUE(rule.passed) << rule.name;
     }
+}
+
+TEST(JoinMarketCoinJoinTest, ExplainsRepeatedChangeEvenWhenItIsLessFrequentThanTheMix) {
+    SyntheticJoinMarketRound round(false, 4);
+    const auto trace = blocksci::heuristics::explainJoinMarket(round.transaction);
+    EXPECT_EQ(trace.isCoinjoin, blocksci::heuristics::isJoinMarketCoinJoin(round.transaction));
+    EXPECT_FALSE(trace.isCoinjoin);
+    const auto failures = failedRules(trace);
+    ASSERT_EQ(failures.size(), 1u);
+    const auto &failure = failures.front();
+    EXPECT_FALSE(failure.passed);
+    EXPECT_STREQ(failure.name, "repeated_change");
+    EXPECT_EQ(failure.observed, 4);
+    EXPECT_EQ(failure.threshold, 1);
 }
 
 // Two inputs from one address leave fewer unique input addresses than participants. The
