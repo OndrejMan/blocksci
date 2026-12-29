@@ -55,6 +55,7 @@ namespace blocksci {
         struct CoinJoinExplanation {
             bool isCoinjoin;
             std::vector<CoinJoinRule> rules;
+            std::vector<const char *> skippedRules;
             std::vector<CoinJoinViolation> violations;
         };
 

@@ -9,6 +9,7 @@ namespace blocksci {
     namespace heuristics {
         namespace rules {
             inline constexpr char inputCount[] = "input_count";
+            inline constexpr char outputCount[] = "output_count";
 
             inline constexpr char firstWasabi2Block[] = "first_wasabi2_block";
             inline constexpr char inputAddressTypes[] = "input_address_types";
@@ -70,6 +71,13 @@ namespace blocksci {
                                        [](const CoinJoinRule &rule) { return rule.passed; });
                 }
                 return true;
+            }
+
+            template <typename... Names>
+            void skip(Names... names) const {
+                if constexpr (Explain) {
+                    (trace->skippedRules.push_back(names), ...);
+                }
             }
 
             template <typename Item>

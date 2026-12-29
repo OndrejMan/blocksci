@@ -1160,7 +1160,8 @@ namespace blocksci {
             const size_t numOuts = outputs.size();
             constexpr size_t minimumInputs = 2;
             constexpr size_t minimumOutputs = 3;
-            if (numIns < minimumInputs || numOuts < minimumOutputs) {
+            if (checks.atLeast(rules::inputCount, numIns, minimumInputs).shouldStop() ||
+                checks.atLeast(rules::outputCount, numOuts, minimumOutputs).shouldStop()) {
                 return false;
             }
 
@@ -1242,7 +1243,9 @@ namespace blocksci {
                 return false;
             }
 
-            if (checkSegwitShare(inputs, checks).shouldStop()) {
+            if (!numIns) {
+                checks.skip(rules::segwitInputs);
+            } else if (checkSegwitShare(inputs, checks).shouldStop()) {
                 return false;
             }
             return checks.accepted();
