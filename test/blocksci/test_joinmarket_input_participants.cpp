@@ -160,6 +160,15 @@ TEST(JoinMarketCoinJoinTest, ExplainsRepeatedChangeEvenWhenItIsLessFrequentThanT
     EXPECT_EQ(failure.threshold, 1);
 }
 
+TEST(JoinMarketCoinJoinTest, ExplainsSmallChange) {
+    SyntheticJoinMarketRound small(false, 1, 4999);
+    const auto dust = blocksci::heuristics::explainJoinMarket(small.transaction);
+    const auto dustFailures = failedRules(dust);
+    ASSERT_EQ(dustFailures.size(), 1u);
+    EXPECT_FALSE(dust.isCoinjoin);
+    EXPECT_STREQ(dustFailures.front().name, "change_values");
+}
+
 // Two inputs from one address leave fewer unique input addresses than participants. The
 // address-reuse filter rejects that, so no separate input-uniqueness check is needed.
 TEST(JoinMarketCoinJoinTest, RejectsParticipantsSharingAnInputAddress) {

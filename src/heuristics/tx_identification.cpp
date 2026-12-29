@@ -1157,6 +1157,34 @@ namespace blocksci {
         constexpr int maxJoinMarketChangeFrequency = 1;
 
         template <bool Explain>
+        static auto checkChangeOutputs(const OutputRange &outputs, int64_t mixValue, int mixOutputCount,
+                                       DetectorChecks<Explain> checks)
+            -> typename DetectorChecks<Explain>::CheckResult {
+            constexpr int64_t minimumChange = 5'000;
+            int changeOutputCount = 0;
+            int64_t minChange = 0;
+            for (const auto &output : outputs) {
+                const auto value = output.getValue();
+                if (value != mixValue) {
+                    if (changeOutputCount == 0 || value < minChange) {
+                        minChange = value;
+                    }
+                    changeOutputCount++;
+                }
+            }
+
+            typename DetectorChecks<Explain>::CheckResult values{true};
+            if (changeOutputCount) {
+                values = checks.atLeast(rules::changeValues, minChange, minimumChange);
+                if (values.shouldStop()) {
+                    return values;
+                }
+            }
+            const auto count = checks.atMost(rules::changeOutputCount, changeOutputCount, mixOutputCount);
+            return {values.passed && count.passed};
+        }
+
+        template <bool Explain>
         static auto checkSegwitShare(const InputRange &inputs, DetectorChecks<Explain> checks) {
             int segwitInputCount = 0;
             for (const auto &input : inputs) {
@@ -1245,22 +1273,10 @@ namespace blocksci {
             }
 
             constexpr int64_t minimumMixValue = 10'000;
-            if (mixValue < minimumMixValue) {
+            if (checks.atLeast(rules::mixValue, mixValue, minimumMixValue).shouldStop()) {
                 return false;
             }
-
-            constexpr int64_t minimumChange = 5'000;
-            int changeOutputCount = 0;
-            int64_t minChange = 0;
-            for (const auto &o : outputs) {
-                if (o.getValue() != mixValue) {
-                    if (changeOutputCount == 0 || o.getValue() < minChange) {
-                        minChange = o.getValue();
-                    }
-                    changeOutputCount++;
-                }
-            }
-            if ((changeOutputCount && minChange < minimumChange) || changeOutputCount > maxCount) {
+            if (checkChangeOutputs(outputs, mixValue, maxCount, checks).shouldStop()) {
                 return false;
             }
 

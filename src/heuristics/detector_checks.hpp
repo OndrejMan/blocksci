@@ -31,6 +31,9 @@ namespace blocksci {
             inline constexpr char inputsPerMixOutputMax[] = "inputs_per_mix_output_max";
             inline constexpr char outputCountMax[] = "output_count_max";
             inline constexpr char noAddressReuse[] = "no_address_reuse";
+            inline constexpr char mixValue[] = "mix_value";
+            inline constexpr char changeValues[] = "change_values";
+            inline constexpr char changeOutputCount[] = "change_output_count";
             inline constexpr char segwitInputs[] = "segwit_inputs";
         }
 
