@@ -55,6 +55,7 @@ void addProxyMapFuncsMethodsScripts(Class &cl) {
 	.def("_map", mapSimple<range_cat, script::OpReturn>)
 	.def("_map", mapSimple<range_cat, script::Nonstandard>)
 	.def("_map", mapSimple<range_cat, script::WitnessUnknown>)
+	.def("_map", mapSimple<range_cat, script::Taproot>)
 	;
 }
 

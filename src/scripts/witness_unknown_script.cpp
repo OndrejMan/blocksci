@@ -14,36 +14,58 @@
 #include <internal/script_access.hpp>
 #include <internal/script_view.hpp>
 
-#include <range/v3/view/split.hpp>
+#include <range/v3/experimental/view/shared.hpp>
 
 #include <sstream>
+#include <stdexcept>
+#include <utility>
 #include <vector>
 
 namespace blocksci {
 
     ScriptAddress<AddressType::WITNESS_UNKNOWN>::ScriptAddress(uint32_t addressNum_, DataAccess &access_) : ScriptAddress(addressNum_, access_.getScripts().getScriptData<dedupType(addressType)>(addressNum_), access_) {}
     
-    uint8_t ScriptAddress<AddressType::WITNESS_UNKNOWN>::witnessVersion() const {
+    ScriptAddress<AddressType::WITNESS_TAPROOT>::ScriptAddress(uint32_t num, DataAccess &access)
+        : ScriptAddress(num, access.getScripts().getScriptData<dedupType(addressType)>(num), access) {}
+
+    std::string ScriptAddress<AddressType::WITNESS_TAPROOT>::toString() const {
+        return "TaprootAddress(" + addressString() + ")";
+    }
+
+    uint8_t WitnessProgramBase::witnessVersion() const {
         return getData()->witnessVersion;
     }
     
-    ranges::optional<ranges::any_view<ranges::any_view<unsigned char>>> ScriptAddress<AddressType::WITNESS_UNKNOWN>::getWitnessStack() const {
-        if (rawInputData != nullptr) {
-            return rawInputData->scriptData | ranges::views::split(0xfe);
-        } else {
+    ranges::optional<WitnessProgramBase::WitnessStack> WitnessProgramBase::getWitnessStack() const {
+        if (!rawInputData) {
             return ranges::nullopt;
         }
+
+        const auto &data = rawInputData->scriptData;
+        const CScriptView script{data.begin(), data.end()};
+        std::vector<WitnessItem> stack;
+        auto cursor = script.begin();
+        while (cursor != script.end()) {
+            opcodetype opcode;
+            ranges::subrange<const unsigned char *> item;
+            if (!script.GetOp(cursor, opcode, item) || opcode > OP_PUSHDATA4) {
+                throw std::runtime_error("Invalid witness stack in script index");
+            }
+            stack.emplace_back(std::move(item));
+        }
+        return ranges::experimental::views::shared(std::move(stack));
     }
     
-    CScriptView ScriptAddress<AddressType::WITNESS_UNKNOWN>::getWitnessScript() const {
+    CScriptView WitnessProgramBase::getWitnessScript() const {
         return {getData()->scriptData.begin(), getData()->scriptData.end()};
     }
     
-    std::string ScriptAddress<AddressType::WITNESS_UNKNOWN>::getWitnessScriptString() const {
-        return ScriptToAsmStr(getWitnessScript());
+    std::string WitnessProgramBase::getWitnessScriptString() const {
+        // The pushed program is opaque data.
+        return std::to_string(witnessVersion()) + " " + HexStr(getWitnessScript());
     }
 
-    std::string ScriptAddress<AddressType::WITNESS_UNKNOWN>::addressString() const {
+    std::string WitnessProgramBase::addressString() const {
         std::vector<uint8_t> witprog;
         auto witnessScript = getWitnessScript();
         witprog.insert(witprog.end(), witnessScript.begin(), witnessScript.end());

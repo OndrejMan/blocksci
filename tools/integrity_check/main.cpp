@@ -253,21 +253,23 @@ uint256 compute_scriptdata_hash<DedupAddressType::Enum::NONSTANDARD>(const DataA
 }
 
 /**
-Compute a checksum over unknown witness data.
+Compute a checksum over witness programs and their first spending inputs.
 */
-template<>
-uint256 compute_scriptdata_hash<DedupAddressType::Enum::WITNESS_UNKNOWN>(const DataAccess &access) {
+template<DedupAddressType::Enum dedupType>
+uint256 compute_witness_hash(const DataAccess &access) {
     uint256 hash;
     SHA256_CTX sha256;
     SHA256_Init(&sha256);
 
     auto scripts = &access.getScripts();
-    constexpr DedupAddressType::Enum dedupType = DedupAddressType::WITNESS_UNKNOWN;
     auto scriptCount = scripts->scriptCount(dedupType);
 
     for(uint32_t i = 1; i <= scriptCount; ++i) {
         auto data = scripts->getScriptData<dedupType>(i);
         auto script_data = std::get<0>(data);
+        SHA256_Update(&sha256, &script_data->txFirstSeen, sizeof(script_data->txFirstSeen));
+        SHA256_Update(&sha256, &script_data->txFirstSpent, sizeof(script_data->txFirstSpent));
+        SHA256_Update(&sha256, &script_data->typesSeen, sizeof(script_data->typesSeen));
         SHA256_Update(&sha256, &script_data->witnessVersion, sizeof(script_data->witnessVersion));
         SHA256_Update(&sha256, &script_data->scriptData, sizeof(script_data->scriptData) + script_data->scriptData.extraSize());
         auto spend_script_data = std::get<1>(data);
@@ -308,6 +310,7 @@ uint256 compute_hashindex_addressrange_hash(const DataAccess &access) {
     hash_addressrange<AddressType::SCRIPTHASH>(sha256, access);
     hash_addressrange<AddressType::WITNESS_PUBKEYHASH>(sha256, access);
     hash_addressrange<AddressType::WITNESS_SCRIPTHASH>(sha256, access);
+    hash_addressrange<AddressType::WITNESS_TAPROOT>(sha256, access);
 
     SHA256_Final(reinterpret_cast<unsigned char *>(&hash), &sha256);
     return hash;
@@ -396,6 +399,15 @@ int main(int argc, char * argv[]) {
         return 0;
     }
 
+    // Validate the index before opening (and possibly truncating) a previous report.
+    ranges::optional<Blockchain> chain;
+    try {
+        chain.emplace(configLocation, endBlock);
+    } catch (const std::exception &error) {
+        std::cerr << error.what() << '\n';
+        return 1;
+    }
+
     // Write to file instead of stdout
     if(!outputFile.empty()) {
         out.open(outputFile);
@@ -403,12 +415,11 @@ int main(int argc, char * argv[]) {
         std::cout.rdbuf(out.rdbuf());
     }
 
-    Blockchain chain(configLocation, endBlock);
-
-    const DataAccess &dataAccess = chain.getAccess();
+    const DataAccess &dataAccess = chain->getAccess();
     const ChainAccess &chainAccess = dataAccess.getChain();
 
-    std::cout << "Chain contains " << chain.size() << " blocks, " << chain.getAccess().getChain().txCount() << " txes, " << chain.getAccess().getChain().inputCount() << " inputs, " << chain.getAccess().getChain().outputCount() << " outputs." << std::endl;
+    std::cout << "Chain contains " << chain->size() << " blocks, " << chainAccess.txCount() << " txes, "
+              << chainAccess.inputCount() << " inputs, " << chainAccess.outputCount() << " outputs." << std::endl;
 
     std::cout << std::endl << "Blocks:" << std::endl;
     auto block_hash = compute_block_hash(chainAccess);
@@ -436,8 +447,10 @@ int main(int argc, char * argv[]) {
     auto nulldata_hash = compute_scriptdata_hash<DedupAddressType::NULL_DATA>(dataAccess);
     std::cout << nulldata_hash.GetHex() <<  " (NULL_DATA)" << std::endl;
 
-    auto witnessunknown_hash = compute_scriptdata_hash<DedupAddressType::WITNESS_UNKNOWN>(dataAccess);
+    auto witnessunknown_hash = compute_witness_hash<DedupAddressType::WITNESS_UNKNOWN>(dataAccess);
     std::cout << witnessunknown_hash.GetHex() <<  " (WITNESS_UNKNOWN)" << std::endl;
+    auto taproot_hash = compute_witness_hash<DedupAddressType::WITNESS_TAPROOT>(dataAccess);
+    std::cout << taproot_hash.GetHex() << " (WITNESS_TAPROOT)" << std::endl;
 
     auto nonstandard_hash = compute_scriptdata_hash<DedupAddressType::NONSTANDARD>(dataAccess);
     std::cout << nonstandard_hash.GetHex() <<  " (NONSTANDARD)" << std::endl;

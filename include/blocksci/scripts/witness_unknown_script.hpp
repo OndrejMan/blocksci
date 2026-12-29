@@ -15,34 +15,58 @@
 #include <blocksci/core/hash_combine.hpp>
 
 #include <range/v3/utility/optional.hpp>
+#include <range/v3/view/any_view.hpp>
 
 #include <string>
 
 namespace blocksci {
-    template <>
-    class BLOCKSCI_EXPORT ScriptAddress<AddressType::WITNESS_UNKNOWN> : public ScriptBase {
+    class BLOCKSCI_EXPORT WitnessProgramBase : public ScriptBase {
         const WitnessUnknownSpendScriptData *rawInputData;
         
-        const WitnessUnknownScriptData *getData() const {
-            return reinterpret_cast<const WitnessUnknownScriptData *>(ScriptBase::getData());
+        const WitnessScriptData *getData() const {
+            return reinterpret_cast<const WitnessScriptData *>(ScriptBase::getData());
         }
         
+    protected:
+        using Record = std::tuple<const WitnessScriptData *, const WitnessUnknownSpendScriptData *>;
+        WitnessProgramBase() = default;
+        WitnessProgramBase(uint32_t num, AddressType::Enum type, const Record &data, DataAccess &access)
+            : ScriptBase(num, type, access, std::get<0>(data)), rawInputData(std::get<1>(data)) {}
+
     public:
-        constexpr static AddressType::Enum addressType = AddressType::WITNESS_UNKNOWN;
-        
-        ScriptAddress() = default;
-        ScriptAddress(uint32_t scriptNum_, std::tuple<const WitnessUnknownScriptData *, const WitnessUnknownSpendScriptData *> &&rawData_, DataAccess &access_) : ScriptBase(scriptNum_, addressType, access_, std::get<0>(rawData_)), rawInputData(std::get<1>(rawData_)) {}
-        ScriptAddress(uint32_t addressNum_, DataAccess &access_);
-        
+        using WitnessItem = ranges::any_view<unsigned char>;
+        using WitnessStack = ranges::any_view<WitnessItem>;
+
         CScriptView getWitnessScript() const;
-        ranges::optional<ranges::any_view<ranges::any_view<unsigned char>>> getWitnessStack() const;
+        ranges::optional<WitnessStack> getWitnessStack() const;
 
         std::string getWitnessScriptString() const;
         uint8_t witnessVersion() const;
         std::string addressString() const;
-        
+    };
+
+    template <>
+    class BLOCKSCI_EXPORT ScriptAddress<AddressType::WITNESS_UNKNOWN> : public WitnessProgramBase {
+    public:
+        constexpr static AddressType::Enum addressType = AddressType::WITNESS_UNKNOWN;
+        ScriptAddress() = default;
+        ScriptAddress(uint32_t num, const Record &data, DataAccess &access)
+            : WitnessProgramBase(num, addressType, data, access) {}
+        ScriptAddress(uint32_t addressNum, DataAccess &access);
         std::string toString() const;
         std::string toPrettyString() const;
+    };
+
+    template <>
+    class BLOCKSCI_EXPORT ScriptAddress<AddressType::WITNESS_TAPROOT> : public WitnessProgramBase {
+    public:
+        constexpr static AddressType::Enum addressType = AddressType::WITNESS_TAPROOT;
+        ScriptAddress() = default;
+        ScriptAddress(uint32_t num, const Record &data, DataAccess &access)
+            : WitnessProgramBase(num, addressType, data, access) {}
+        ScriptAddress(uint32_t addressNum, DataAccess &access);
+        std::string toString() const;
+        std::string toPrettyString() const { return toString(); }
     };
 } // namespace blocksci
 
@@ -54,6 +78,7 @@ namespace std {
             return seed;
         }
     };
+    template<> struct BLOCKSCI_EXPORT hash<blocksci::script::Taproot> : hash<blocksci::ScriptBase> {};
 } // namespace std
 
 #endif /* witness_unkown_script_hpp */

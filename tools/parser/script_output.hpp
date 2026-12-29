@@ -197,7 +197,16 @@ struct ScriptOutputData<blocksci::AddressType::Enum::WITNESS_UNKNOWN> : public S
     ScriptOutputData() {}
     ScriptOutputData(uint8_t witnessVersion, const ranges::subrange<const unsigned char *> &witnessData);
     
-    blocksci::ArbitraryLengthData<blocksci::WitnessUnknownScriptData> getData(uint32_t txNum, bool topLevel) const;
+    blocksci::ArbitraryLengthData<blocksci::WitnessScriptData> getData(uint32_t txNum, bool topLevel) const;
+};
+
+template <>
+struct ScriptOutputData<blocksci::AddressType::WITNESS_TAPROOT> : public ScriptOutputDataBase {
+    blocksci::uint256 program;
+
+    explicit ScriptOutputData(blocksci::uint256 program_) : program(program_) {}
+    blocksci::uint256 getHash() const { return program; }
+    blocksci::ArbitraryLengthData<blocksci::WitnessScriptData> getData(uint32_t txNum, bool topLevel) const;
 };
 
 using ScriptOutputType = blocksci::to_variadic_t<blocksci::to_address_tuple_t<ScriptOutput>, mpark::variant>;
@@ -210,7 +219,7 @@ public:
     blocksci::AddressType::Enum type() const;
     
     AnyScriptOutput() = default;
-    AnyScriptOutput(const blocksci::CScriptView &scriptPubKey, bool p2shActivated, bool witnessActivated);
+    AnyScriptOutput(const blocksci::CScriptView &scriptPubKey, bool p2shActivated, bool witnessActivated, bool topLevel = true);
 
     uint32_t resolve(AddressState &state);
     bool isValid() const;

@@ -25,9 +25,15 @@ enum class AddressLocation {
     NotFound
 };
 
+// P2TR uses the complete 32-byte output key. P2WSH shares the existing
+// 160-bit deduplication index with P2SH.
+template<blocksci::DedupAddressType::Enum type>
+using AddressKey = std::conditional_t<type == blocksci::DedupAddressType::WITNESS_TAPROOT,
+                                      blocksci::uint256, blocksci::uint160>;
+
 template<blocksci::AddressType::Enum type>
 struct RawAddressInfo {
-    blocksci::uint160 hash;
+    AddressKey<dedupType(type)> hash;
     AddressLocation location;
     uint32_t addressNum;
 };
@@ -45,17 +51,32 @@ template<>
 constexpr int startingCount<blocksci::DedupAddressType::SCRIPTHASH> = 100'000'000;
 template<>
 constexpr int startingCount<blocksci::DedupAddressType::MULTISIG> = 100'000'000;
+template<>
+constexpr int startingCount<blocksci::DedupAddressType::WITNESS_TAPROOT> = 1'000'000;
 
 class AddressState {
     static constexpr auto AddressFalsePositiveRate = .05;
     
     template<blocksci::DedupAddressType::Enum scriptType>
-    class AddressMap : public SerializableMap<blocksci::uint160, uint32_t>  {
+    class HashAddressMap : public SerializableMap<blocksci::uint160, uint32_t> {
     public:
         static constexpr auto type = scriptType;
-        AddressMap() : SerializableMap(blocksci::uint160S("FFFFFFFFFFFFFFFFFFFF"), blocksci::uint160S("AAAAAAAAAAAAAAAAAA")) {}
+        HashAddressMap() : SerializableMap(blocksci::uint160S("FFFFFFFFFFFFFFFFFFFF"), blocksci::uint160S("AAAAAAAAAAAAAAAAAA")) {}
     };
-    
+
+    // Unlike the existing 160-bit hashes, a witness program is supplied directly
+    // by the transaction. Store the hash table's sentinel outside the 32 bytes.
+    class TaprootMap : public SerializableMap<DenseHashMapWrappedKey<blocksci::uint256>, uint32_t> {
+    public:
+        static constexpr auto type = blocksci::DedupAddressType::WITNESS_TAPROOT;
+        TaprootMap() : SerializableMap({{}, 1}, {{}, 2}) {}
+        auto find(const blocksci::uint256 &key) { return SerializableMap::find({key, 0}); }
+        void add(const blocksci::uint256 &key, uint32_t num) { SerializableMap::add({key, 0}, num); }
+    };
+
+    template<blocksci::DedupAddressType::Enum type>
+    using AddressMap = std::conditional_t<type == blocksci::DedupAddressType::WITNESS_TAPROOT, TaprootMap, HashAddressMap<type>>;
+
     template<blocksci::DedupAddressType::Enum scriptType>
     class AddressBloomFilter : public BloomFilter  {
     public:
@@ -100,6 +121,7 @@ class AddressState {
         reloadBloomFilter<blocksci::AddressType::PUBKEYHASH>(1);
         reloadBloomFilter<blocksci::AddressType::SCRIPTHASH>(1);
         reloadBloomFilter<blocksci::AddressType::MULTISIG>(1);
+        reloadBloomFilter<blocksci::AddressType::WITNESS_TAPROOT>(1);
     }
     
 public:

@@ -114,6 +114,8 @@ namespace blocksci {
                     return getColumn(AddressType::NONSTANDARD);
                 case DedupAddressType::WITNESS_UNKNOWN:
                     return getColumn(AddressType::WITNESS_UNKNOWN);
+                case DedupAddressType::WITNESS_TAPROOT:
+                    return getColumn(AddressType::WITNESS_TAPROOT);
             }
             assert(false);
             return getColumn(AddressType::NONSTANDARD);
@@ -191,6 +193,7 @@ namespace blocksci {
     extern template ranges::any_view<std::pair<uint32_t, typename blocksci::AddressInfo<AddressType::MULTISIG_PUBKEY>::IDType>> HashIndex::getAddressRange<AddressType::MULTISIG_PUBKEY>();
     extern template ranges::any_view<std::pair<uint32_t, typename blocksci::AddressInfo<AddressType::SCRIPTHASH>::IDType>> HashIndex::getAddressRange<AddressType::SCRIPTHASH>();
     extern template ranges::any_view<std::pair<uint32_t, typename blocksci::AddressInfo<AddressType::WITNESS_SCRIPTHASH>::IDType>> HashIndex::getAddressRange<AddressType::WITNESS_SCRIPTHASH>();
+    extern template ranges::any_view<std::pair<uint32_t, typename blocksci::AddressInfo<AddressType::WITNESS_TAPROOT>::IDType>> HashIndex::getAddressRange<AddressType::WITNESS_TAPROOT>();
     extern template ranges::any_view<std::pair<uint32_t, typename blocksci::AddressInfo<AddressType::MULTISIG>::IDType>> HashIndex::getAddressRange<AddressType::MULTISIG>();
 }
 

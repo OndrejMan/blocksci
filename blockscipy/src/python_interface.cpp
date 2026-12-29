@@ -101,6 +101,8 @@ PYBIND11_MODULE(_blocksci, m) {
     py::class_<script::OpReturn> opReturnCl(m, "OpReturn", addressCl, "Extra data about op_return address");
     py::class_<script::WitnessUnknown> witnessUnknownCl(m, "WitnessUnknownAddress", addressCl,
                                                         "Data about an unknown witness address");
+    py::class_<script::Taproot> taprootCl(m, "TaprootAddress", addressCl,
+                                         "Native pay-to-Taproot output (witness v1, 32 bytes)");
 
     py::class_<std::any> anyCl(m, "Any", "A generic class representing a BlockSci type");
 
@@ -135,6 +137,7 @@ PYBIND11_MODULE(_blocksci, m) {
     RangeClasses<script::OpReturn> nulldataRangeCls(createAddressRangeClasses<script::OpReturn>(m));
     RangeClasses<script::Nonstandard> nonstandardRangeCls(createAddressRangeClasses<script::Nonstandard>(m));
     RangeClasses<script::WitnessUnknown> witnessUnknownRangeCls(createAddressRangeClasses<script::WitnessUnknown>(m));
+    RangeClasses<script::Taproot> taprootRangeCls(createAddressRangeClasses<script::Taproot>(m));
 
     RangeClasses<Cluster> clusterRangeCls(createRangeClasses<Cluster>(clusterMod));
     RangeClasses<TaggedCluster> taggedClusterRangeCls(createRangeClasses<TaggedCluster>(clusterMod));
@@ -152,6 +155,7 @@ PYBIND11_MODULE(_blocksci, m) {
     addAnyInit<script::OpReturn>(anyCl);
     addAnyInit<script::Nonstandard>(anyCl);
     addAnyInit<script::WitnessUnknown>(anyCl);
+    addAnyInit<script::Taproot>(anyCl);
 
     addAnyInit<Block>(anyCl);
     addAnyInit<Transaction>(anyCl);
@@ -182,6 +186,7 @@ PYBIND11_MODULE(_blocksci, m) {
     addSelfProxy(nonstandardCl);
     addSelfProxy(opReturnCl);
     addSelfProxy(witnessUnknownCl);
+    addSelfProxy(taprootCl);
 
     addSelfProxy(clusterCl);
     addSelfProxy(taggedClusterCl);
@@ -258,6 +263,10 @@ PYBIND11_MODULE(_blocksci, m) {
         {
             init_witness_unknown(witnessUnknownCl);
             addWitnessUnknownRangeMethods(witnessUnknownRangeCls);
+        }
+        {
+            init_taproot(taprootCl);
+            addTaprootRangeMethods(taprootRangeCls);
         }
     }
     {

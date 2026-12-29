@@ -80,7 +80,7 @@ static bool MatchMultisig(const CScriptView& script, ScriptOutputData<blocksci::
 }
 
 
-ScriptOutputDataType extractScriptData(const blocksci::CScriptView &scriptPubKey, bool p2shActivated, bool witnessActivated) {
+ScriptOutputDataType extractScriptData(const blocksci::CScriptView &scriptPubKey, bool p2shActivated, bool witnessActivated, bool topLevel) {
     using blocksci::AddressType;
     using blocksci::CScript;
     using blocksci::CScriptView;
@@ -107,9 +107,12 @@ ScriptOutputDataType extractScriptData(const blocksci::CScriptView &scriptPubKey
                 // Witness v0 with other script length is treated as nonstandard
                 return ScriptOutputData<AddressType::Enum::NONSTANDARD>{scriptPubKey};
             }
-        } else {
-             return ScriptOutputData<AddressType::Enum::WITNESS_UNKNOWN>(witnessversion, witnessprogram);
         }
+        // BIP 341 only defines Taproot for native (unwrapped) v1 outputs.
+        if (topLevel && witnessversion == 1 && witnessprogram.size() == 32) {
+            return ScriptOutputData<AddressType::WITNESS_TAPROOT>{uint256{witnessprogram.begin(), witnessprogram.end()}};
+        }
+        return ScriptOutputData<AddressType::WITNESS_UNKNOWN>(witnessversion, witnessprogram);
     }
     
     // Provably prunable, data-carrying output
@@ -147,7 +150,7 @@ struct ScriptOutputGenerator {
     }
 };
                      
-AnyScriptOutput::AnyScriptOutput(const blocksci::CScriptView &scriptPubKey, bool p2shActivated, bool witnessActivated) : wrapped(mpark::visit(ScriptOutputGenerator(), extractScriptData(scriptPubKey, p2shActivated, witnessActivated))) {}
+AnyScriptOutput::AnyScriptOutput(const blocksci::CScriptView &scriptPubKey, bool p2shActivated, bool witnessActivated, bool topLevel) : wrapped(mpark::visit(ScriptOutputGenerator(), extractScriptData(scriptPubKey, p2shActivated, witnessActivated, topLevel))) {}
 
 blocksci::RawAddress AnyScriptOutput::address() const {
     return mpark::visit([&](auto &output) { return blocksci::RawAddress{output.scriptNum, output.address_v}; }, wrapped);
@@ -331,16 +334,27 @@ blocksci::ArbitraryLengthData<blocksci::RawData> ScriptOutputData<blocksci::Addr
     return data;
 }
 
-// MARK: WITNESS_UNKNOWN
+// MARK: Witness programs
+
+template <typename Program>
+static ArbitraryLengthData<WitnessScriptData> makeWitnessOutputData(
+    AddressType::Enum type, uint32_t txNum, bool topLevel, uint8_t witnessVersion, const Program &program) {
+    WitnessScriptData header(txNum, witnessVersion, static_cast<uint32_t>(program.size()));
+    header.saw(type, topLevel);
+    ArbitraryLengthData<WitnessScriptData> data(header);
+    data.add(program.begin(), program.end());
+    return data;
+}
+
+blocksci::ArbitraryLengthData<blocksci::WitnessScriptData>
+ScriptOutputData<blocksci::AddressType::WITNESS_TAPROOT>::getData(uint32_t txNum, bool topLevel) const {
+    return makeWitnessOutputData(AddressType::WITNESS_TAPROOT, txNum, topLevel, 1, program);
+}
 
 ScriptOutputData<blocksci::AddressType::Enum::WITNESS_UNKNOWN>::ScriptOutputData(uint8_t witnessVersion_, const ranges::subrange<const unsigned char *> &witnessData_) : witnessVersion(witnessVersion_) {
     witnessData.assign(witnessData_.begin(), witnessData_.end());
 }
 
-blocksci::ArbitraryLengthData<blocksci::WitnessUnknownScriptData> ScriptOutputData<blocksci::AddressType::Enum::WITNESS_UNKNOWN>::getData(uint32_t txNum, bool topLevel) const {
-    blocksci::WitnessUnknownScriptData scriptData(txNum, witnessVersion, static_cast<uint32_t>(witnessData.size()));
-    scriptData.saw(blocksci::AddressType::Enum::WITNESS_UNKNOWN, topLevel);
-    blocksci::ArbitraryLengthData<blocksci::WitnessUnknownScriptData> data(scriptData);
-    data.add(witnessData.begin(), witnessData.end());
-    return data;
+blocksci::ArbitraryLengthData<blocksci::WitnessScriptData> ScriptOutputData<blocksci::AddressType::Enum::WITNESS_UNKNOWN>::getData(uint32_t txNum, bool topLevel) const {
+    return makeWitnessOutputData(AddressType::WITNESS_UNKNOWN, txNum, topLevel, witnessVersion, witnessData);
 }

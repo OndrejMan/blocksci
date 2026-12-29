@@ -20,8 +20,8 @@ constexpr uint16_t participantCount = 20;
 constexpr int64_t wasabi2Denomination = 10'000'000;
 
 // This transaction deliberately satisfies the broad JoinMarket shape while
-// satisfying every Wasabi 2 invariant: 20 ordered, unique P2WPKH inputs and
-// 20 ordered, unique equal-valued Wasabi 2-denomination outputs.
+// satisfying every Wasabi 2 invariant by default: 20 ordered, unique P2WPKH
+// inputs and 20 ordered, unique equal-valued Wasabi 2-denomination outputs.
 class SyntheticWasabi2JoinMarketOverlap {
     alignas(std::max_align_t)
         std::array<std::byte, sizeof(blocksci::RawTransaction) + 2 * participantCount * sizeof(blocksci::Inout)>
@@ -37,7 +37,10 @@ class SyntheticWasabi2JoinMarketOverlap {
 public:
     blocksci::Transaction transaction;
 
-    SyntheticWasabi2JoinMarketOverlap()
+    explicit SyntheticWasabi2JoinMarketOverlap(
+        blocksci::AddressType::Enum inputType = blocksci::AddressType::WITNESS_PUBKEYHASH,
+        blocksci::AddressType::Enum outputType = blocksci::AddressType::WITNESS_PUBKEYHASH,
+        uint16_t uniqueOutputs = participantCount)
         : rawTx(new (storage.data()) blocksci::RawTransaction(0, 0, 0, participantCount, participantCount)),
           data{rawTx, &version, &hash, spentOutputNums.data(), sequenceNums.data()},
           // At this height Wasabi 2's production minimum is 20 inputs.
@@ -45,14 +48,27 @@ public:
         auto *inouts = reinterpret_cast<blocksci::Inout *>(rawTx + 1);
         for (uint16_t index = 0; index < participantCount; ++index) {
             new (&inouts[index]) blocksci::Inout(
-                0, index, blocksci::AddressType::WITNESS_PUBKEYHASH, wasabi2Denomination);
+                0, index, inputType, wasabi2Denomination);
             new (&inouts[participantCount + index]) blocksci::Inout(
-                0, participantCount + index, blocksci::AddressType::WITNESS_PUBKEYHASH, wasabi2Denomination);
+                0, participantCount + index % uniqueOutputs, outputType, wasabi2Denomination);
         }
     }
 };
 
 }  // namespace
+
+TEST(Wasabi2CoinJoinTest, AcceptsTaprootAndStillRejectsP2WSH) {
+    using blocksci::AddressType;
+    SyntheticWasabi2JoinMarketOverlap taproot(AddressType::WITNESS_TAPROOT, AddressType::WITNESS_TAPROOT);
+    SyntheticWasabi2JoinMarketOverlap p2wshInput(AddressType::WITNESS_SCRIPTHASH, AddressType::WITNESS_TAPROOT);
+    SyntheticWasabi2JoinMarketOverlap p2wshOutput(AddressType::WITNESS_TAPROOT, AddressType::WITNESS_SCRIPTHASH);
+    SyntheticWasabi2JoinMarketOverlap reused(AddressType::WITNESS_PUBKEYHASH, AddressType::WITNESS_TAPROOT, 4);
+
+    EXPECT_TRUE(blocksci::heuristics::isWasabi2CoinJoin(taproot.transaction));
+    EXPECT_FALSE(blocksci::heuristics::isWasabi2CoinJoin(p2wshInput.transaction));
+    EXPECT_FALSE(blocksci::heuristics::isWasabi2CoinJoin(p2wshOutput.transaction));
+    EXPECT_FALSE(blocksci::heuristics::isWasabi2CoinJoin(reused.transaction));
+}
 
 TEST(JoinMarketCoinJoinTest, ExcludesTransactionsRecognizedAsWasabi2) {
     SyntheticWasabi2JoinMarketOverlap overlap;

@@ -39,6 +39,9 @@ AddressState::AddressState(filesystem::path path_, HashIndexCreator &hashDb) : p
         while ( inputFile >> value ) {
             scriptIndexes.push_back(value);
         }
+        if (scriptIndexes.size() != blocksci::DedupAddressType::size) {
+            throw std::runtime_error("Incompatible script counts. Reparse into a fresh data directory.");
+        }
     } else {
         for (size_t i = 0; i < blocksci::DedupAddressType::size; i++) {
             scriptIndexes.push_back(1);

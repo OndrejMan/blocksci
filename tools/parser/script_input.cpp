@@ -65,7 +65,7 @@ std::pair<AnyScriptOutput, std::unique_ptr<AnyScriptInput>> p2shGenerate(const I
     
     blocksci::CScriptView wrappedOutputScript(lastScript.begin(), lastScript.end());
     blocksci::CScriptView p2shScriptView{wrappedInputBegin, wrappedInputBegin + wrappedInputLength};
-    AnyScriptOutput wrappedScriptOutput(wrappedOutputScript, false, inputView.witnessActivated);
+    AnyScriptOutput wrappedScriptOutput(wrappedOutputScript, false, inputView.witnessActivated, false);
     return std::make_pair(wrappedScriptOutput, std::make_unique<AnyScriptInput>(inputView, p2shScriptView, tx, AnySpendData{wrappedScriptOutput}));
 }
 
@@ -135,7 +135,7 @@ std::pair<AnyScriptOutput, std::unique_ptr<AnyScriptInput>> p2shWitnessGenerate(
     auto &witnessScriptItem = inputView.witnessStack.back();
     auto outputBegin = reinterpret_cast<const unsigned char *>(witnessScriptItem.itemBegin);
     blocksci::CScriptView witnessView(outputBegin, outputBegin + witnessScriptItem.length);
-    AnyScriptOutput wrappedScriptOutput(witnessView, false, inputView.witnessActivated);
+    AnyScriptOutput wrappedScriptOutput(witnessView, false, inputView.witnessActivated, false);
     return std::make_pair(wrappedScriptOutput, std::make_unique<AnyScriptInput>(inputView, scriptView, tx, AnySpendData{wrappedScriptOutput}));
 }
 
@@ -150,11 +150,11 @@ void ScriptInputData<blocksci::AddressType::Enum::WITNESS_SCRIPTHASH>::process(A
     wrappedScriptInput->setScriptNum(scriptNum);
 }
 
-ScriptInputData<blocksci::AddressType::Enum::WITNESS_UNKNOWN>::ScriptInputData(const InputView &inputView, const blocksci::CScriptView &, const RawTransaction &, const SpendData<blocksci::AddressType::Enum::WITNESS_UNKNOWN> &) {
-    for (size_t i = 0; i < inputView.witnessStack.size(); i++) {
-        auto &stackItem = inputView.witnessStack[i];
+WitnessProgramInput::WitnessProgramInput(const InputView &inputView) {
+    // Each data push already encodes its length. A delimiter could also
+    // occur inside a Taproot signature or script.
+    for (const auto &stackItem : inputView.witnessStack) {
         auto itemBegin = reinterpret_cast<const unsigned char *>(stackItem.itemBegin);
         script << std::vector<unsigned char>{itemBegin, itemBegin + stackItem.length};
-        script << 0xfe;
     }
 }

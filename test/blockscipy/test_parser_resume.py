@@ -27,6 +27,25 @@ def disk_parser(tmp_path):
 
 
 @pytest.mark.btc
+def test_generate_config_preserves_incompatible_index(disk_parser):
+    update, blocks, index = disk_parser
+    config = Path(update[1])
+    original = json.loads(config.read_text())
+    original["version"] -= 1
+    config.write_text(json.dumps(original))
+    chain = index.parent / "chain"
+    chain.mkdir(parents=True, exist_ok=True)
+    (chain / "block.dat").touch()
+    generate = update[:2] + [
+        "generate-config", "bitcoin_regtest", str(index.parent), "--disk", str(blocks.parent)
+    ]
+    failed = subprocess.run(generate, capture_output=True, text=True)
+    assert failed.returncode == 1
+    assert "fresh data directory" in failed.stderr
+    assert json.loads(config.read_text()) == original
+
+
+@pytest.mark.btc
 def test_resume_cursor_survives_an_empty_preallocated_tail(disk_parser):
     update, blocks, index = disk_parser
     shutil.copyfile(REGTEST_BLOCKS, blocks / "blk00000.dat")
@@ -44,6 +63,7 @@ def test_resume_cursor_survives_an_empty_preallocated_tail(disk_parser):
     failed = subprocess.run(update, capture_output=True, text=True)
     assert failed.returncode != 0
     assert "resume block file is missing" in failed.stdout + failed.stderr
+    assert not (index.parent / "blocksci_parser.pid").exists()
 
 
 @pytest.mark.btc
@@ -75,3 +95,44 @@ def test_failed_block_file_read_preserves_index_and_cursor(disk_parser):
     retry = subprocess.run(update, check=True, capture_output=True, text=True, timeout=30)
     assert "Adding 2 blocks" in retry.stdout
     assert json.loads(cursor.read_text())["file_number"] == 2
+
+
+@pytest.mark.btc
+def test_v5_config_requires_reparse(tmp_path):
+    import blocksci
+    config = tmp_path / "config.json"
+    config.write_text(json.dumps({"version": 5}))
+    with pytest.raises(RuntimeError, match="fresh data directory"):
+        blocksci.Blockchain(str(config))
+
+
+@pytest.mark.btc
+def test_index_version_is_checked_independently_of_config_name(disk_parser):
+    import blocksci
+
+    update, blocks, index = disk_parser
+    shutil.copyfile(REGTEST_BLOCKS, blocks / "blk00000.dat")
+    subprocess.run(update, check=True, capture_output=True)
+    marker = index.parent / "index.version"
+    assert json.loads(Path(update[1]).read_text())["version"] == 6
+    assert marker.read_text().strip() == "6"
+    renamed = Path(update[1]).with_name("other.json")
+    generate = [update[0], str(renamed), "generate-config", "bitcoin_regtest",
+                str(index.parent), "--disk", str(blocks.parent)]
+    for version in (None, "5", "6 junk"):
+        if version is None:
+            marker.unlink()
+        else:
+            marker.write_text(version)
+        for command in (generate, update):
+            failed = subprocess.run(command, capture_output=True, text=True)
+            assert failed.returncode == 1
+            assert "fresh data directory" in failed.stderr
+        assert not renamed.exists()
+        assert not (index.parent / "blocksci_parser.pid").exists()
+        with pytest.raises(RuntimeError, match="fresh data directory"):
+            blocksci.Blockchain(update[1])
+
+    marker.write_text("6\n")
+    subprocess.run(generate, check=True, capture_output=True)
+    subprocess.run([update[0], str(renamed), "update"], check=True, capture_output=True)
