@@ -92,6 +92,10 @@ void init_heuristics(py::module &m) {
     cl.def_static("explain_joinmarket", [](const Transaction &tx) {
         return explanation("joinmarket", heuristics::explainJoinMarket(tx));
     }, py::arg("tx"), "Return all applicable JoinMarket checks and the inputs and outputs that failed them.");
+    cl.def_static("explain_wasabi2", [](const Transaction &tx, std::optional<uint64_t> minInputCount) {
+        return explanation("wasabi2", heuristics::explainWasabi2(tx, minInputCount));
+    }, py::arg("tx"), py::arg("min_input_count") = std::nullopt,
+       "Return all applicable Wasabi 2 checks and the inputs and outputs that failed them.");
 
     cl.def_property_readonly_static(
           "is_peeling_chain",
