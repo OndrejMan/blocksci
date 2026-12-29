@@ -758,21 +758,29 @@ namespace blocksci {
             return _isWasabi1PostStaticCoordinator(tx);
         }
 
+        template <typename Range>
+        static bool checkWasabiAddressTypes(const Range &items, bool debug, const char *side) {
+            for (const auto &item : items) {
+                const auto type = item.getType();
+                if (type != AddressType::Enum::WITNESS_PUBKEYHASH &&
+                    type != AddressType::Enum::WITNESS_TAPROOT && type != AddressType::Enum::WITNESS_UNKNOWN) {
+                    if (debug) {
+                        std::cout << side << " type: " << type << std::endl;
+                    }
+                    return false;
+                }
+            }
+            return true;
+        }
+
         bool isWasabi2CoinJoin(const Transaction &tx, std::optional<uint64_t> inputCount, bool debug) {
             auto blockHeight = tx.getBlockHeight();
             if (blockHeight < blocksci::CoinjoinUtils::FirstWasabi2Block) {
                 return false;
             }
             auto inputLimit = blockHeight < blocksci::CoinjoinUtils::FirstPostZkSNACKsBlock ? 50 : 20;
-            for (const auto &input : tx.inputs()) {
-                if (input.getType() != AddressType::Enum::WITNESS_PUBKEYHASH &&
-                    input.getType() != AddressType::Enum::WITNESS_TAPROOT &&
-                    input.getType() != AddressType::Enum::WITNESS_UNKNOWN) {
-                    if (debug) {
-                        std::cout << "Input type: " << input.getType() << std::endl;
-                    }
-                    return false;
-                }
+            if (!checkWasabiAddressTypes(tx.inputs(), debug, "Input")) {
+                return false;
             }
             for (const auto &output : tx.outputs()) {
                 if (output.getType() != AddressType::Enum::WITNESS_PUBKEYHASH &&
