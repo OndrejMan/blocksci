@@ -40,7 +40,7 @@ ENV PATH="$VIRTUAL_ENV/bin:$PATH"
 # Install the locked Python environment without copying or compiling the
 # BlockSci source tree.
 COPY pyproject.toml uv.lock /blocksci/
-RUN uv sync --locked
+RUN uv lock --check && uv sync --locked && uv pip check
 
 # Set the default command for the container
 CMD ["/bin/bash"]
