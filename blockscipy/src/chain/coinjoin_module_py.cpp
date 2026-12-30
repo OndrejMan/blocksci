@@ -362,13 +362,15 @@ void init_coinjoin_module(py::class_<Blockchain> &cl) {
         .def(
             "filter_coinjoin_txes",
             [](Blockchain &chain, BlockHeight start, BlockHeight stop, std::string coinjoinType,
-               std::optional<uint64_t> minInputCount) {
-                return findLinkedCjTxes(start, stop, coinjoinType, chain, CoinjoinLinkMode::BothEndpoints,
-                                        std::nullopt, std::nullopt, minInputCount);
+               std::optional<uint64_t> minInputCount, bool bothEndpoints) {
+                const auto mode = bothEndpoints ? CoinjoinLinkMode::BothEndpoints : CoinjoinLinkMode::RemixedInputs;
+                return findLinkedCjTxes(start, stop, coinjoinType, chain, mode, std::nullopt, std::nullopt, minInputCount);
             },
-            "Return CoinJoin candidates that are directly linked to another candidate in the selected block range",
-            pybind11::arg("start"), pybind11::arg("stop"),
-            pybind11::arg("coinjoin_type"), pybind11::arg("min_input_count") = std::nullopt)
+            "Return the first candidate in [start, stop) and candidates spending an output of another "
+            "candidate of the same type in that range. With both_endpoints=True, return both ends of "
+            "every such link and omit isolated candidates, including an isolated first candidate.",
+            pybind11::arg("start"), pybind11::arg("stop"), pybind11::arg("coinjoin_type"),
+            pybind11::arg("min_input_count") = std::nullopt, pybind11::arg("both_endpoints") = false)
         .def(
             "filter_coinjoin_txes_raw",
             [](Blockchain &chain, BlockHeight start, BlockHeight stop, std::string coinjoinType,

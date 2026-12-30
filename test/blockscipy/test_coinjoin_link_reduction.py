@@ -85,7 +85,7 @@ def test_joinmarket_repeated_change_reason(repeated_change_chain, repeated_chang
 
 
 @pytest.mark.btc
-def test_linked_coinjoin_filter_returns_both_endpoints(linked_coinjoin_chain, linked_coinjoin_data):
+def test_linked_coinjoin_filter_keeps_first_candidate_and_spender(linked_coinjoin_chain, linked_coinjoin_data):
     first_txid = linked_coinjoin_data["linked-joinmarket-first-tx"]
     second_txid = linked_coinjoin_data["linked-joinmarket-second-tx"]
 
@@ -103,7 +103,7 @@ def test_anonymity_degradation_rejects_joinmarket(linked_coinjoin_chain):
 
 
 @pytest.mark.btc
-def test_raw_coinjoin_filter_keeps_match_without_in_range_link(linked_coinjoin_chain):
+def test_only_both_endpoints_drops_an_isolated_first_candidate(linked_coinjoin_chain):
     linked = linked_coinjoin_chain.filter_coinjoin_txes(0, len(linked_coinjoin_chain), "joinmarket")
     first_coinjoin_height = min(tx.block.height for tx in linked)
 
@@ -113,12 +113,16 @@ def test_raw_coinjoin_filter_keeps_match_without_in_range_link(linked_coinjoin_c
     raw = linked_coinjoin_chain.filter_coinjoin_txes_raw(
         first_coinjoin_height, first_coinjoin_height + 1, "joinmarket"
     )
-    reduced = linked_coinjoin_chain.filter_coinjoin_txes(
+    default = linked_coinjoin_chain.filter_coinjoin_txes(
         first_coinjoin_height, first_coinjoin_height + 1, "joinmarket"
+    )
+    endpoints = linked_coinjoin_chain.filter_coinjoin_txes(
+        first_coinjoin_height, first_coinjoin_height + 1, "joinmarket", both_endpoints=True
     )
 
     assert len(raw) == 1
-    assert not reduced
+    assert txids(default) == txids(raw)
+    assert not endpoints
 
 
 @pytest.mark.btc
