@@ -47,10 +47,14 @@ def test_fixture_has_a_remix_and_a_consolidation(remix_consolidation_chain, remi
 
 
 @pytest.mark.btc
-def test_anonymity_requires_a_link_after_excluding_a_false_positive(rounds):
+@pytest.mark.parametrize("subtype", [None, "1m"])
+def test_anonymity_keeps_first_remaining_candidate_after_exclusions(rounds, subtype):
     chain, first, second = rounds
-    assert not degradation(chain, 0, falseCoinjoins={first})
-    assert not degradation(chain, 0, falseCoinjoins={second})
+    assert set(degradation(chain, 0, coinjoinSubType=subtype, falseCoinjoins={first})) == {second}
+    remaining = degradation(chain, 0, coinjoinSubType=subtype, falseCoinjoins={second})
+    assert set(remaining) == {first}
+    assert remaining[first]["not_remixed_outputs"] == 5
+    assert not degradation(chain, 0, coinjoinSubType=subtype, falseCoinjoins={first, second})
 
 
 @pytest.mark.btc
