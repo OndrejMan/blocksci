@@ -56,6 +56,7 @@ void validateSubsetMatchingParameters(int64_t minBaseFee, double percentageFee) 
 }
 
 using coinjoin::MixEventType;
+using detail::CoinjoinLinkMode;
 using MixEvents = std::unordered_map<std::string, std::vector<MixEventType>>;
 
 /** Liquidity event of every input and output of a CoinJoin, in index order, with coinjoins as the mix. */
@@ -74,7 +75,8 @@ MixEvents classifyMixEvents(const Transaction &tx, const std::unordered_set<Tran
 }
 
 std::unordered_set<Transaction> findLinkedCjTxes(
-    int start, int stop, std::string coinjoinType, Blockchain &chain, std::optional<std::string> subtype = std::nullopt,
+    int start, int stop, std::string coinjoinType, Blockchain &chain, CoinjoinLinkMode mode,
+    std::optional<std::string> subtype = std::nullopt,
     std::optional<std::unordered_set<std::string>> falsePositives = std::nullopt,
     std::optional<uint64_t> minInputCount = std::nullopt) {
     const blocksci::heuristics::CoinjoinDetector detector{coinjoinType, subtype, minInputCount};
@@ -86,7 +88,6 @@ std::unordered_set<Transaction> findLinkedCjTxes(
         return {};
     }
 
-    // filter txes which are not connected to any other coinjoin tx
     std::unordered_set<Transaction> txSet;
     for (const auto &tx : txes) {
         if (falsePositives.has_value() &&
@@ -96,7 +97,7 @@ std::unordered_set<Transaction> findLinkedCjTxes(
         txSet.insert(tx);
     }
 
-    return detail::findLinkedCoinjoinTransactions(txSet);
+    return detail::findLinkedCoinjoinTransactions(txSet, mode);
 }
 
 using LevelType = uint32_t;
@@ -361,12 +362,15 @@ void init_coinjoin_module(py::class_<Blockchain> &cl) {
         .def(
             "filter_coinjoin_txes",
             [](Blockchain &chain, BlockHeight start, BlockHeight stop, std::string coinjoinType,
-               std::optional<uint64_t> minInputCount) {
-                return findLinkedCjTxes(start, stop, coinjoinType, chain, std::nullopt, std::nullopt, minInputCount);
+               std::optional<uint64_t> minInputCount, bool bothEndpoints) {
+                const auto mode = bothEndpoints ? CoinjoinLinkMode::BothEndpoints : CoinjoinLinkMode::RemixedInputs;
+                return findLinkedCjTxes(start, stop, coinjoinType, chain, mode, std::nullopt, std::nullopt, minInputCount);
             },
-            "Return CoinJoin candidates that are directly linked to another candidate in the selected block range",
-            pybind11::arg("start"), pybind11::arg("stop"),
-            pybind11::arg("coinjoin_type"), pybind11::arg("min_input_count") = std::nullopt)
+            "Return the first candidate in [start, stop) and candidates spending an output of another "
+            "candidate of the same type in that range. With both_endpoints=True, return both ends of "
+            "every such link and omit isolated candidates, including an isolated first candidate.",
+            pybind11::arg("start"), pybind11::arg("stop"), pybind11::arg("coinjoin_type"),
+            pybind11::arg("min_input_count") = std::nullopt, pybind11::arg("both_endpoints") = false)
         .def(
             "filter_coinjoin_txes_raw",
             [](Blockchain &chain, BlockHeight start, BlockHeight stop, std::string coinjoinType,
@@ -669,28 +673,28 @@ void init_coinjoin_module(py::class_<Blockchain> &cl) {
                std::optional<std::tuple<int64_t, int64_t>> ww2DenomsBucket,
                std::optional<std::unordered_set<std::string>> falseCoinjoins) {
                 blocksci::heuristics::validateCoinjoinParameters(coinjoinType, std::nullopt, coinjoinSubType);
-                // The CoinJoin sets below keep only CoinJoins linked to another one of the same type. JoinMarket
-                // CoinJoins need not spend one another, so a linked set would silently miss standalone rounds.
+                // JoinMarket rounds need not spend one another, so requiring a remixed input
+                // after the first candidate would silently miss standalone rounds.
                 if (coinjoinType == "joinmarket") {
                     throw std::invalid_argument("compute_anonymity_degradation does not support coinjoin_type "
                                                 "'joinmarket'");
                 }
                 std::unordered_map<std::string, std::unordered_set<Transaction>> cjsOfGivenType;
                 std::unordered_set<Transaction> allCollectedCoinjoins;
+                // Apply the same selection as filter_coinjoin_txes to each protocol and pool.
+                constexpr auto mode = CoinjoinLinkMode::RemixedInputs;
                 for (const std::string &type : {"wasabi1", "wasabi2", "whirlpool", "ashigaru"}) {
-                    // Find links only between CoinJoins of the same type.
-                    auto coinjoins = findLinkedCjTxes(start, stop, type, chain, std::nullopt, falseCoinjoins);
+                    auto coinjoins = findLinkedCjTxes(start, stop, type, chain, mode, std::nullopt, falseCoinjoins);
                     allCollectedCoinjoins.insert(coinjoins.begin(), coinjoins.end());
                     cjsOfGivenType.emplace(type, std::move(coinjoins));
                 }
                 if (coinjoinSubType.has_value()) {
-                    cjsOfGivenType[coinjoinSubType.value()] =
-                        findLinkedCjTxes(start, stop, coinjoinType, chain, coinjoinSubType.value(), falseCoinjoins);
+                    cjsOfGivenType[coinjoinSubType.value()] = findLinkedCjTxes(
+                        start, stop, coinjoinType, chain, mode, coinjoinSubType.value(), falseCoinjoins);
                 }
 
-                // A spend counts as a remix only when the spending transaction is one of the CoinJoins
-                // collected above: not JoinMarket, within [start, stop), not in falseCoinjoins and linked
-                // to another CoinJoin of its type. Spends into any other round stay in the anonymity set.
+                // Only spending transactions selected above count as remixes.
+                // Spends into any other round stay in the anonymity set.
                 auto isCollectedCoinjoin = [&](const Transaction &candidate) {
                     return allCollectedCoinjoins.find(candidate) != allCollectedCoinjoins.end();
                 };
@@ -924,7 +928,9 @@ void init_coinjoin_module(py::class_<Blockchain> &cl) {
 
                 return result;
             },
-            "Compute anonymity degradation in coinjoins. JoinMarket is not supported. ignoreRemixes (the default) "
+            "Compute anonymity degradation in coinjoins. After excluding falseCoinjoins, keep the first candidate "
+            "in [start, stop) and candidates spending an output of another candidate in the selected protocol or pool. "
+            "JoinMarket is not supported. ignoreRemixes (the default) "
             "leaves outputs spent by another CoinJoin out of the anonymity sets; a CoinJoin is never counted as a "
             "consolidation, with or without it. "
             "Each transaction maps to the output counts and to anonymity_sets_log2, the log2 of the product "

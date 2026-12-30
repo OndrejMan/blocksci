@@ -469,6 +469,17 @@ TEST_F(AlgorithmsTest, TotalFees) {
     ASSERT_EQ(amount, algo_amount);
 }
 
+TEST_F(AlgorithmsTest, RemixedInputsKeepOnlyTheFirstCandidateAndDirectSpenders) {
+    const auto first = chain[0].coinbaseTx();
+    const auto spender = chain[123][1];
+    const auto parent = spender.inputs()[0].getSpentTx();
+    ASSERT_LT(first.txNum, parent.txNum);
+    const std::unordered_set<Transaction> candidates{parent, spender, first};
+    const std::unordered_set<Transaction> expected{first, spender};
+    EXPECT_EQ(detail::findLinkedCoinjoinTransactions(candidates, detail::CoinjoinLinkMode::RemixedInputs), expected);
+    EXPECT_TRUE(detail::findLinkedCoinjoinTransactions({}, detail::CoinjoinLinkMode::RemixedInputs).empty());
+}
+
 TEST_F(AlgorithmsTest, LinkedCoinjoinsRetainEveryParentOfAMultiParentTransaction) {
     // Regression fixture: the transaction spends outputs of two or more
     // candidates, so the linked set must contain it and every parent.
@@ -483,7 +494,8 @@ TEST_F(AlgorithmsTest, LinkedCoinjoinsRetainEveryParentOfAMultiParentTransaction
             }
             candidates.insert(tx);
 
-            EXPECT_EQ(detail::findLinkedCoinjoinTransactions(candidates), candidates);
+            EXPECT_EQ(detail::findLinkedCoinjoinTransactions(candidates, detail::CoinjoinLinkMode::BothEndpoints),
+                      candidates);
             return;
         }
     }
